@@ -3,7 +3,7 @@ import type { RouteCircles } from '../domain/routeMap';
 /**
  * A Leaflet page for the WebView: two circles around a centre you move by
  * tapping the map (each move is posted back so the app remembers it).
- * Map tiles: CARTO Voyager (OpenStreetMap data), no API key.
+ * Map tiles: OpenStreetMap, falling back to OpenTopoMap; no API key.
  */
 export function routeMapHtml(center: { lat: number; lon: number }, c: RouteCircles): string {
   const data = JSON.stringify({ ...center, ...c });
@@ -16,10 +16,19 @@ export function routeMapHtml(center: { lat: number; lon: number }, c: RouteCircl
 </head><body><div id="map"></div><script>
 const d = ${data};
 const map = L.map('map', { zoomControl: true }).setView([d.lat, d.lon], 12);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
-  maxZoom: 19, subdomains: 'abcd',
-  attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
-}).addTo(map);
+// OpenStreetMap; if its tiles fail, OpenTopoMap (trails and contour lines). Neither needs a key.
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+});
+const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+  maxZoom: 17, subdomains: 'abc',
+  attribution: '&copy; OpenStreetMap contributors, SRTM | &copy; OpenTopoMap (CC-BY-SA)'
+});
+let failed = 0;
+osm.on('tileerror', () => {
+  if (++failed === 3) { map.removeLayer(osm); topo.addTo(map); }
+});
+osm.addTo(map);
 let at = [d.lat, d.lon];
 const outer = L.circle(at, { radius: d.turnaroundM, color: '#ff7a1a', weight: 3, fillOpacity: 0.06, interactive: false }).addTo(map);
 const inner = L.circle(at, { radius: d.loopM, color: '#2fbf71', weight: 2, dashArray: '6 6', fillOpacity: 0.05, interactive: false }).addTo(map);
