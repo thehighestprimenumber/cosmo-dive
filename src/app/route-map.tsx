@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import * as Location from 'expo-location';
+import { useMemo, useRef, useState } from 'react';
+import { Alert, Linking, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { formatKm } from '../domain/format';
@@ -24,6 +25,32 @@ export default function RouteMapScreen() {
   const html = useMemo(() => routeMapHtml(start, circles), [start, circles.turnaroundM]); // eslint-disable-line react-hooks/exhaustive-deps
   const [center, setCenter] = useState(start);
   const known = !!(settings?.routeCenter ?? settings?.weatherPlace);
+  const web = useRef<WebView<object>>(null);
+  const [locating, setLocating] = useState(false);
+
+  /** Moves the start to where you are now (asks for location the first time). */
+  const useMyLocation = async () => {
+    setLocating(true);
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Location is off', 'Allow location for Daily Spark to start the circles where you are.', [
+          { text: 'Not now' },
+          { text: 'Open settings', onPress: () => void Linking.openSettings() },
+        ]);
+        return;
+      }
+      const pos =
+        (await Location.getLastKnownPositionAsync({ maxAge: 2 * 60_000, requiredAccuracy: 200 })) ??
+        (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+      const { latitude: lat, longitude: lon } = pos.coords;
+      web.current?.injectJavaScript(`window.setStart(${lat}, ${lon}, true); true;`);
+    } catch {
+      Alert.alert('Couldn’t find you', 'Check that location is on, or tap the map where you start.');
+    } finally {
+      setLocating(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -38,12 +65,13 @@ export default function RouteMapScreen() {
           the green one.
         </Text>
         <Text style={styles.hint}>
-          {known ? 'Tap the map to move the start.' : 'Tap where you start (it’s remembered).'} ☕ shows cafés and
+          {known ? 'Tap the map or 📍 to move the start.' : 'Tap where you start, or 📍 (it’s remembered).'} ☕ shows cafés and
           restaurants along the blue circle. Straight-line distances:
           streets add some, so plan inside the circles.
         </Text>
       </View>
       <WebView
+        ref={web}
         originWhitelist={['*']}
         source={{ html, baseUrl: 'https://daily-spark.app/' }}
         style={{ flex: 1, backgroundColor: colors.bg }}
@@ -59,9 +87,12 @@ export default function RouteMapScreen() {
       />
       <View style={{ flexDirection: 'row', gap: 8, padding: 12 }}>
         <View style={{ flex: 1 }}>
+          <Button variant="secondary" title={locating ? 'Finding you…' : '📍 My location'} onPress={useMyLocation} disabled={locating} />
+        </View>
+        <View style={{ flex: 1 }}>
           <Button
             variant="secondary"
-            title="Open here in Maps"
+            title="Open in Maps"
             onPress={() => void Linking.openURL(`geo:${center.lat},${center.lon}?z=13`)}
           />
         </View>

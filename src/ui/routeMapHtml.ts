@@ -44,10 +44,12 @@ const pois = L.layerGroup().addTo(map);
 const btn = document.getElementById('cafes');
 let showCafes = false;
 let asked = 0;
+// Public Overpass servers, tried in turn (the main one is often busy).
+const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 function ring(r) {
   const pts = [];
-  for (let i = 0; i <= 48; i++) {
-    const t = (i / 48) * 2 * Math.PI;
+  for (let i = 0; i <= 32; i++) {
+    const t = (i / 32) * 2 * Math.PI;
     pts.push((at[0] + (r * Math.cos(t)) / 111320).toFixed(5), (at[1] + (r * Math.sin(t)) / (111320 * Math.cos((at[0] * Math.PI) / 180))).toFixed(5));
   }
   return pts.join(',');
@@ -57,11 +59,25 @@ async function loadCafes() {
   pois.clearLayers();
   btn.textContent = '☕ Loading…';
   const near = (r) => 'nwr(around:' + Math.max(300, Math.min(800, r * 0.06)) + ',' + ring(r) + ')[amenity~"^(cafe|restaurant)$"];';
-  const q = '[out:json][timeout:25];(' + near(d.oneWayM) + ');out center 300;';
+  const q = '[out:json][timeout:40];(' + near(d.oneWayM) + ');out center 300;';
+  let json = null, why = '';
+  for (const server of SERVERS) {
+    try {
+      const res = await fetch(server, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'data=' + encodeURIComponent(q),
+      });
+      if (!res.ok) { why = String(res.status); continue; }
+      json = await res.json();
+      break;
+    } catch (err) {
+      why = 'offline?';
+    }
+    if (me !== asked) return;
+  }
   try {
-    const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q) });
-    if (!res.ok) throw new Error(res.status);
-    const json = await res.json();
+    if (!json) throw new Error(why);
     if (me !== asked) return;
     const from = L.latLng(at);
     for (const e of json.elements) {
@@ -76,7 +92,7 @@ async function loadCafes() {
     }
     btn.textContent = '☕ ' + json.elements.length + ' places';
   } catch (err) {
-    if (me === asked) btn.textContent = '☕ Couldn’t load: tap to retry';
+    if (me === asked) btn.textContent = '☕ Couldn’t load (' + err.message + '): tap to retry';
   }
 }
 btn.onclick = (ev) => {
@@ -87,11 +103,14 @@ btn.onclick = (ev) => {
 };
 L.DomEvent.disableClickPropagation(btn);
 
-map.on('click', (e) => {
-  at = [e.latlng.lat, e.latlng.lng];
+function setStart(lat, lon, fit) {
+  at = [lat, lon];
   far.setLatLng(at); outer.setLatLng(at); inner.setLatLng(at); pin.setLatLng(at);
+  if (fit) map.fitBounds(far.getBounds(), { padding: [12, 12] });
   if (showCafes) loadCafes();
-  window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ lat: at[0], lon: at[1] }));
-});
+  window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ lat, lon }));
+}
+window.setStart = setStart; // from the app: "My location"
+map.on('click', (e) => setStart(e.latlng.lat, e.latlng.lng, false));
 </script></body></html>`;
 }
