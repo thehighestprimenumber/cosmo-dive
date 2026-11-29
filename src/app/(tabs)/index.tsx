@@ -180,6 +180,13 @@ export default function TodayScreen() {
                 ⛰️ {Math.round(progress.ascent.value)} of {progress.ascent.target} m climbed (in the same walk)
               </Text>
             )}
+            {goal.kind === 'long_walk' && !done && (
+              <Button
+                variant="secondary"
+                title="🗺️ Plan the route on a map"
+                onPress={() => router.push({ pathname: '/route-map', params: { km: String(goal.meters / 1000) } })}
+              />
+            )}
             {snapshot.todayRecovery && !done && (
               <Text style={[styles.body, { marginTop: 4 }]}>
                 Yesterday was a big one. Rest today, or take an easy stroll if you feel like moving: resting doesn’t use a

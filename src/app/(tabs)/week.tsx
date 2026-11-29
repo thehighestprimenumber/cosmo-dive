@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -161,6 +162,14 @@ function WeekList({ plan }: { plan: WeekPlan }) {
                     {session.kind === 'trek_day' ? ` ${trekIndex(session)}` : ''}
                     {goal && 'meters' in goal ? ` · ${isFuture ? 'about ' : ''}${formatValue(goal, goal.meters)}` : ''}
                     {goal && goal.kind === 'long_walk' && goal.ascentM ? `, ⛰️ ${goal.ascentM} m` : ''}
+                    {goal && goal.kind === 'long_walk' && d >= today ? (
+                      <Text
+                        style={{ color: colors.accent, fontWeight: '700' }}
+                        onPress={() => router.push({ pathname: '/route-map', params: { km: String(goal.meters / 1000) } })}
+                      >
+                        {'  '}🗺️ Map
+                      </Text>
+                    ) : null}
                   </Text>
                 ) : goal && !isFuture ? (
                   <Text style={styles.muted}>

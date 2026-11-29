@@ -2,6 +2,15 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-11-29: long walk on a map
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| What it shows | Two circles around your start: orange at half the distance (out and back: turn around there), dashed green at a quarter (where a loop of that length usually reaches). Straight-line, so real routes are a bit longer: plan inside | `routeCircles` in `src/domain/routeMap.ts` |
+| Start | Tap the map to move it; remembered (`routeCenter`). First time: your weather place, else Buenos Aires. No GPS permission | |
+| Map | Leaflet in a WebView (`react-native-webview` 14.0.1, SDK 58's version) with CARTO Voyager tiles (OpenStreetMap data): no Google API key. Needs a new APK | |
+| Where | Today's goal card on a long-walk day ("🗺️ Plan the route on a map"), and "🗺️ Map" next to upcoming long walks in Week. "Open here in Maps" opens your maps app at the start | |
+
 ## 2026-11-28: strength shows in the calendar
 
 A Friday with 2 h 22 of exercise showed as a rest day with no reason given: it was a strength day without the strength. The calendar's day card now shows the strength part (done / not done) and lets you mark it done on a past day (that day and the streak are redone).

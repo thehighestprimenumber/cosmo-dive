@@ -168,6 +168,8 @@ export type Settings = {
   workCalendars: string[];
   /** Your town, for the forecast (only its coordinates are sent to Open-Meteo). */
   weatherPlace: { name: string; lat: number; lon: number } | null;
+  /** Where your long walks start on the route map (the last place you tapped). */
+  routeCenter: { lat: number; lon: number } | null;
   /** Weather suggestions you answered "Not now" to. */
   weatherDismissed: string[];
   /** Folder for the weekly automatic backup (Android folder address), if chosen. */
@@ -206,6 +208,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'startDate'> = {
   lastCheckin: null,
   workCalendars: [],
   weatherPlace: null,
+  routeCenter: null,
   weatherDismissed: [],
   backupFolder: null,
   lastAutoBackup: null,
