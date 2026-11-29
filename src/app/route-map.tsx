@@ -77,7 +77,12 @@ export default function RouteMapScreen() {
         style={{ flex: 1, backgroundColor: colors.bg }}
         onMessage={(e) => {
           try {
-            const p = JSON.parse(e.nativeEvent.data) as { lat: number; lon: number };
+            const p = JSON.parse(e.nativeEvent.data) as { lat: number; lon: number } | { open: string };
+            if ('open' in p) {
+              // Only Google Maps links (a place's ratings, photos and menu).
+              if (p.open.startsWith('https://www.google.com/maps/')) void Linking.openURL(p.open);
+              return;
+            }
             setCenter(p);
             void updateSettings({ routeCenter: p });
           } catch {

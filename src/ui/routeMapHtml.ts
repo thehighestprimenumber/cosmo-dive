@@ -13,6 +13,7 @@ export function routeMapHtml(center: { lat: number; lon: number }, c: RouteCircl
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>html,body,#map{height:100%;margin:0;background:#1a1614}
+.gmaps{display:inline-block;margin-top:6px;font-weight:600;color:#1a73e8}
 .poi{font-size:20px;line-height:20px;text-shadow:0 0 3px #fff}
 #cafes{position:absolute;z-index:1000;top:10px;right:10px;padding:8px 12px;border-radius:16px;border:0;
   font:600 14px sans-serif;background:#fff;color:#222;box-shadow:0 1px 4px rgba(0,0,0,.4)}
@@ -87,7 +88,8 @@ async function loadCafes() {
       const km = (from.distanceTo([lat, lon]) / 1000).toFixed(1);
       const name = (e.tags.name || (cafe ? 'Café' : 'Restaurant')).replace(/[<>&]/g, '');
       L.marker([lat, lon], { icon: L.divIcon({ className: 'poi', html: cafe ? '☕' : '🍽️', iconSize: [20, 20] }) })
-        .bindPopup('<b>' + name + '</b><br>' + km + ' km from the start (straight line)')
+        .bindPopup('<b>' + name + '</b><br>' + km + ' km from the start (straight line)' +
+          (e.tags.name ? '<br><a href="#" class="gmaps" data-q="' + encodeURIComponent(e.tags.name) + '" data-at="' + lat + ',' + lon + '">⭐ Ratings, photos, menu: Google Maps</a>' : ''))
         .addTo(pois);
     }
     btn.textContent = '☕ ' + json.elements.length + ' places';
@@ -95,6 +97,14 @@ async function loadCafes() {
     if (me === asked) btn.textContent = '☕ Couldn’t load (' + err.message + '): tap to retry';
   }
 }
+// "Google Maps" in a place's popup: search its name right there (opens the Maps app).
+document.addEventListener('click', (ev) => {
+  const a = ev.target.closest && ev.target.closest('a.gmaps');
+  if (!a) return;
+  ev.preventDefault();
+  const url = 'https://www.google.com/maps/search/' + a.dataset.q + '/@' + a.dataset.at + ',18z';
+  window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ open: url }));
+});
 btn.onclick = (ev) => {
   ev.stopPropagation();
   showCafes = !showCafes || btn.textContent.includes('retry');
