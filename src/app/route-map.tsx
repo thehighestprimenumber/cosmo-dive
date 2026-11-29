@@ -65,8 +65,7 @@ export default function RouteMapScreen() {
           the green one.
         </Text>
         <Text style={styles.hint}>
-          {known ? 'Tap the map or 📍 to move the start.' : 'Tap where you start, or 📍 (it’s remembered).'} ☕ shows cafés and
-          restaurants along the blue circle. Straight-line distances:
+          {known ? 'Tap the map or 📍 to move the start.' : 'Tap where you start, or 📍 (it’s remembered).'} Straight-line distances:
           streets add some, so plan inside the circles.
         </Text>
       </View>
@@ -77,12 +76,7 @@ export default function RouteMapScreen() {
         style={{ flex: 1, backgroundColor: colors.bg }}
         onMessage={(e) => {
           try {
-            const p = JSON.parse(e.nativeEvent.data) as { lat: number; lon: number } | { open: string };
-            if ('open' in p) {
-              // Only Google Maps links (a place's ratings, photos and menu).
-              if (p.open.startsWith('https://www.google.com/maps/')) void Linking.openURL(p.open);
-              return;
-            }
+            const p = JSON.parse(e.nativeEvent.data) as { lat: number; lon: number };
             setCenter(p);
             void updateSettings({ routeCenter: p });
           } catch {

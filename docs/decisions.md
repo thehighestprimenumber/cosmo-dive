@@ -7,10 +7,8 @@ Product decisions made while the owner was away, so they can be reviewed and cha
 | Topic | Decision | Why / how to change |
 |---|---|---|
 | What it shows | Three circles around your start: dotted blue at the whole distance (one way: walk to a café and come back by public transport, the owner's favourite), orange at half the distance (out and back: turn around there), dashed green at a quarter (where a loop of that length usually reaches). Straight-line, so real routes are a bit longer: plan inside | `routeCircles` in `src/domain/routeMap.ts` |
-| Cafés | "☕ Cafés" button on the map: cafés (☕) and restaurants (🍽️) from OpenStreetMap (Overpass API, no key) within a few hundred metres of the blue circle only (the owner asked for just that one) (all of them inside would be thousands in a city). Loaded on tap, and again when you move the start while it's on | Asked by the owner: she walks to a café and comes back by public transport |
+| Cafés | Tried (OpenStreetMap places along the blue circle, with a Google Maps link each) and removed: on the phone the requests never loaded, and the owner said the circles are enough | |
 | Start | Tap the map, or "📍 My location" (expo-location, asks for location the first time; last known position if under 2 min old, else a fresh one); remembered (`routeCenter`). First time: your weather place, else Buenos Aires | The owner couldn't put the start where she was. Needs a new APK |
-| Ratings, photos, menu | A "Google Maps" link in each place's popup searches its name at that spot in the Maps app. Not the Places API: costs, a key, likely a Google map required by its terms, and no menus anyway | Option B (Places API in the app) offered to the owner if she wants ratings inline |
-| Cafés loading | Tries 3 public Overpass servers in turn and shows why it failed (status code) | The first try said "Couldn't load" on the phone |
 | Map | Leaflet in a WebView (`react-native-webview` 14.0.1, SDK 58's version) with OpenStreetMap tiles, falling back to OpenTopoMap after 3 failed tiles: no API key (CARTO's tiles, the first choice, answered "API key required" on the phone). Needs a new APK | |
 | Where | Today's goal card on a long-walk day ("🗺️ Plan the route on a map"), and "🗺️ Map" next to upcoming long walks in Week. "Open here in Maps" opens your maps app at the start | |
 
