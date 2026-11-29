@@ -12,8 +12,12 @@ export function routeMapHtml(center: { lat: number; lon: number }, c: RouteCircl
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<style>html,body,#map{height:100%;margin:0;background:#1a1614}</style>
-</head><body><div id="map"></div><script>
+<style>html,body,#map{height:100%;margin:0;background:#1a1614}
+.poi{font-size:20px;line-height:20px;text-shadow:0 0 3px #fff}
+#cafes{position:absolute;z-index:1000;top:10px;right:10px;padding:8px 12px;border-radius:16px;border:0;
+  font:600 14px sans-serif;background:#fff;color:#222;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+#cafes.on{background:#ff7a1a;color:#fff}</style>
+</head><body><div id="map"></div><button id="cafes">☕ Cafés</button><script>
 const d = ${data};
 const map = L.map('map', { zoomControl: true }).setView([d.lat, d.lon], 12);
 // OpenStreetMap; if its tiles fail, OpenTopoMap (trails and contour lines). Neither needs a key.
@@ -35,9 +39,58 @@ const outer = L.circle(at, { radius: d.turnaroundM, color: '#ff7a1a', weight: 3,
 const inner = L.circle(at, { radius: d.loopM, color: '#2fbf71', weight: 2, dashArray: '6 6', fillOpacity: 0.05, interactive: false }).addTo(map);
 const pin = L.circleMarker(at, { radius: 7, color: '#fff', weight: 2, fillColor: '#ff7a1a', fillOpacity: 1, interactive: false }).addTo(map);
 map.fitBounds(far.getBounds(), { padding: [12, 12] });
+// Cafés and restaurants near the blue circle (one way: the café at the end), from OpenStreetMap.
+const pois = L.layerGroup().addTo(map);
+const btn = document.getElementById('cafes');
+let showCafes = false;
+let asked = 0;
+function ring(r) {
+  const pts = [];
+  for (let i = 0; i <= 48; i++) {
+    const t = (i / 48) * 2 * Math.PI;
+    pts.push((at[0] + (r * Math.cos(t)) / 111320).toFixed(5), (at[1] + (r * Math.sin(t)) / (111320 * Math.cos((at[0] * Math.PI) / 180))).toFixed(5));
+  }
+  return pts.join(',');
+}
+async function loadCafes() {
+  const me = ++asked;
+  pois.clearLayers();
+  btn.textContent = '☕ Loading…';
+  const near = (r) => 'nwr(around:' + Math.max(300, Math.min(800, r * 0.06)) + ',' + ring(r) + ')[amenity~"^(cafe|restaurant)$"];';
+  const q = '[out:json][timeout:25];(' + near(d.oneWayM) + ');out center 300;';
+  try {
+    const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q) });
+    if (!res.ok) throw new Error(res.status);
+    const json = await res.json();
+    if (me !== asked) return;
+    const from = L.latLng(at);
+    for (const e of json.elements) {
+      const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
+      if (lat == null) continue;
+      const cafe = e.tags.amenity === 'cafe';
+      const km = (from.distanceTo([lat, lon]) / 1000).toFixed(1);
+      const name = (e.tags.name || (cafe ? 'Café' : 'Restaurant')).replace(/[<>&]/g, '');
+      L.marker([lat, lon], { icon: L.divIcon({ className: 'poi', html: cafe ? '☕' : '🍽️', iconSize: [20, 20] }) })
+        .bindPopup('<b>' + name + '</b><br>' + km + ' km from the start (straight line)')
+        .addTo(pois);
+    }
+    btn.textContent = '☕ ' + json.elements.length + ' places';
+  } catch (err) {
+    if (me === asked) btn.textContent = '☕ Couldn’t load: tap to retry';
+  }
+}
+btn.onclick = (ev) => {
+  ev.stopPropagation();
+  showCafes = !showCafes || btn.textContent.includes('retry');
+  btn.classList.toggle('on', showCafes);
+  if (showCafes) loadCafes(); else { asked++; pois.clearLayers(); btn.textContent = '☕ Cafés'; }
+};
+L.DomEvent.disableClickPropagation(btn);
+
 map.on('click', (e) => {
   at = [e.latlng.lat, e.latlng.lng];
   far.setLatLng(at); outer.setLatLng(at); inner.setLatLng(at); pin.setLatLng(at);
+  if (showCafes) loadCafes();
   window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ lat: at[0], lon: at[1] }));
 });
 </script></body></html>`;

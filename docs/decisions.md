@@ -7,6 +7,7 @@ Product decisions made while the owner was away, so they can be reviewed and cha
 | Topic | Decision | Why / how to change |
 |---|---|---|
 | What it shows | Three circles around your start: dotted blue at the whole distance (one way: walk to a café and come back by public transport, the owner's favourite), orange at half the distance (out and back: turn around there), dashed green at a quarter (where a loop of that length usually reaches). Straight-line, so real routes are a bit longer: plan inside | `routeCircles` in `src/domain/routeMap.ts` |
+| Cafés | "☕ Cafés" button on the map: cafés (☕) and restaurants (🍽️) from OpenStreetMap (Overpass API, no key) within a few hundred metres of the blue circle only (the owner asked for just that one) (all of them inside would be thousands in a city). Loaded on tap, and again when you move the start while it's on | Asked by the owner: she walks to a café and comes back by public transport |
 | Start | Tap the map to move it; remembered (`routeCenter`). First time: your weather place, else Buenos Aires. No GPS permission | |
 | Map | Leaflet in a WebView (`react-native-webview` 14.0.1, SDK 58's version) with OpenStreetMap tiles, falling back to OpenTopoMap after 3 failed tiles: no API key (CARTO's tiles, the first choice, answered "API key required" on the phone). Needs a new APK | |
 | Where | Today's goal card on a long-walk day ("🗺️ Plan the route on a map"), and "🗺️ Map" next to upcoming long walks in Week. "Open here in Maps" opens your maps app at the start | |

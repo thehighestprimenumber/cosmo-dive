@@ -38,7 +38,8 @@ export default function RouteMapScreen() {
           the green one.
         </Text>
         <Text style={styles.hint}>
-          {known ? 'Tap the map to move the start.' : 'Tap where you start (it’s remembered).'} Straight-line distances:
+          {known ? 'Tap the map to move the start.' : 'Tap where you start (it’s remembered).'} ☕ shows cafés and
+          restaurants along the blue circle. Straight-line distances:
           streets add some, so plan inside the circles.
         </Text>
       </View>
