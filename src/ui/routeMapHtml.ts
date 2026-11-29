@@ -1,7 +1,7 @@
 import type { RouteCircles } from '../domain/routeMap';
 
 /**
- * A Leaflet page for the WebView: two circles around a centre you move by
+ * A Leaflet page for the WebView: three circles around a centre you move by
  * tapping the map (each move is posted back so the app remembers it).
  * Map tiles: OpenStreetMap, falling back to OpenTopoMap; no API key.
  */
@@ -30,13 +30,14 @@ osm.on('tileerror', () => {
 });
 osm.addTo(map);
 let at = [d.lat, d.lon];
+const far = L.circle(at, { radius: d.oneWayM, color: '#4aa3ff', weight: 2, dashArray: '2 8', fillOpacity: 0, interactive: false }).addTo(map);
 const outer = L.circle(at, { radius: d.turnaroundM, color: '#ff7a1a', weight: 3, fillOpacity: 0.06, interactive: false }).addTo(map);
 const inner = L.circle(at, { radius: d.loopM, color: '#2fbf71', weight: 2, dashArray: '6 6', fillOpacity: 0.05, interactive: false }).addTo(map);
 const pin = L.circleMarker(at, { radius: 7, color: '#fff', weight: 2, fillColor: '#ff7a1a', fillOpacity: 1, interactive: false }).addTo(map);
-map.fitBounds(outer.getBounds(), { padding: [12, 12] });
+map.fitBounds(far.getBounds(), { padding: [12, 12] });
 map.on('click', (e) => {
   at = [e.latlng.lat, e.latlng.lng];
-  outer.setLatLng(at); inner.setLatLng(at); pin.setLatLng(at);
+  far.setLatLng(at); outer.setLatLng(at); inner.setLatLng(at); pin.setLatLng(at);
   window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ lat: at[0], lon: at[1] }));
 });
 </script></body></html>`;

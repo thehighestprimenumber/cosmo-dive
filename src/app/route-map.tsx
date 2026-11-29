@@ -30,6 +30,8 @@ export default function RouteMapScreen() {
       <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 }}>
         <Text style={styles.h2}>🗺️ Long walk: {formatKm(km * 1000)}</Text>
         <Text style={styles.body}>
+          <Text style={{ color: '#4aa3ff', fontWeight: '700' }}>┄ {formatKm(circles.oneWayM)}</Text> one way: walk
+          there (a café?) and come back by bus or train.{'  '}
           <Text style={{ color: '#ff7a1a', fontWeight: '700' }}>━ {formatKm(circles.turnaroundM)}</Text> out and back:
           turn around at the orange circle.{'  '}
           <Text style={{ color: '#2fbf71', fontWeight: '700' }}>┅ {formatKm(circles.loopM)}</Text> a loop reaches about
