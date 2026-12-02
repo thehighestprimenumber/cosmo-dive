@@ -25,7 +25,7 @@ import type {
  * that created them, so old history never gets silently reinterpreted, and
  * goals from older versions are never used as a starting point.
  */
-export const PLAN_VERSION = 13;
+export const PLAN_VERSION = 14;
 
 /** How far back "your typical day" looks. */
 export const LOOKBACK_DAYS = 90;
@@ -88,6 +88,18 @@ export type GeneratorInput = {
   recoveryNotes?: string[] | null;
 };
 
+/** Heart-rate goals: at most this much above your usual time in the zone… */
+const ZONE_STEP = 1.25;
+/** …but never under this, and this until your usual time is known. */
+const ZONE_MIN_S = 15 * 60;
+const ZONE_START_S = 20 * 60;
+
+/** Your usual (median) time in a zone on days you recorded some, or null with under 3 such days. */
+export function usualZoneSeconds(spec: RegularGoalSpec, recent: Activity[], settings: Settings): number | null {
+  const totals = dailyTotals(spec, recent, settings);
+  return totals.length >= 3 ? median(totals) : null;
+}
+
 /** Heart-rate goals ask for this share of the day's time in the zone. */
 const ZONE_SHARE = 0.5;
 const DEFAULT_PACE_S_PER_M = 0.72; // 12:00 min/km
@@ -138,7 +150,7 @@ export function generateGoal({
     };
   }
   if (dayKm != null) {
-    return fromWeeklyPlan({ date, spec, dayKm, recent, readiness, chosen: !!chosenKind, planNotes, light, aerobic });
+    return fromWeeklyPlan({ date, spec, dayKm, recent, settings, readiness, chosen: !!chosenKind, planNotes, light, aerobic });
   }
   if (chosenKind) notes.push('You picked this goal type for today.');
   const fmt = (v: number) => (kind === 'distance' ? formatKm(v) : formatMinutes(v));
@@ -246,6 +258,7 @@ function fromWeeklyPlan(p: {
   spec: RegularGoalSpec;
   dayKm: number;
   recent: Activity[];
+  settings: Settings;
   readiness?: Readiness;
   chosen: boolean;
   planNotes: string[];
@@ -262,6 +275,20 @@ function fromWeeklyPlan(p: {
   if (kind === 'distance') base = dayKm * 1000;
   else if (kind === 'duration') base = dayKm * 1000 * pace;
   else base = dayKm * 1000 * pace * (p.aerobic ? AEROBIC_ZONE_SHARE : ZONE_SHARE);
+  // Heart-rate goals: at most a step (25%) above your usual time in that zone, so the plan's
+  // km don't turn into far more zone time than you really do.
+  if (spec.kind === 'hr_zone') {
+    const usual = usualZoneSeconds(spec, recent, p.settings);
+    const cap = usual != null ? Math.max(ZONE_MIN_S, usual * ZONE_STEP) : ZONE_START_S;
+    if (base > cap) {
+      base = cap;
+      notes.push(
+        usual != null
+          ? `Your usual Zone ${spec.zone} time is ${formatMinutes(usual)}: today asks a step more, not the plan's full share.`
+          : `Starter Zone ${spec.zone} goal: we’ll learn your usual time in it.`,
+      );
+    }
+  }
   if (p.aerobic && kind !== 'distance') {
     notes.push('Aerobic base for the altitude: easy pace, you should be able to chat. Zone 2 makes the same effort cheaper up high.');
   }

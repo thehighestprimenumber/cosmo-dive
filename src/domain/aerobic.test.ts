@@ -7,6 +7,17 @@ import { DEFAULT_SETTINGS, type Activity } from './types';
 const trek = { name: 'Sierra Norte', km: 15, date: '2027-07-07', days: 3, ascentM: 900, altitudeM: 3000 };
 const preEventMonday = '2027-06-28';
 
+/** 5 days of walks with this many minutes in Zone 2 (65% of max HR), before `day`. */
+function zone2Walks(day: string, minutes: number, maxHr: number): Activity[] {
+  return [2, 3, 4, 5, 6].map((n) => {
+    const start = startOfDay(addDays(day, -n)).getTime() + 9 * 3_600_000;
+    return {
+      id: `hr${n}`, sport: 'walk', start, end: start + minutes * 60_000, durationS: minutes * 60, distanceM: minutes * 80, origin: 't',
+      hr: Array.from({ length: minutes + 1 }, (_, i) => ({ t: start + i * 60_000, bpm: Math.round(maxHr * 0.65) })),
+    };
+  });
+}
+
 describe('aerobic base phase (event at altitude)', () => {
   it('runs the 16 weeks before the pre-event week, only for 1500 m+', () => {
     expect(isAerobicPhase(addDays(preEventMonday, -1), trek)).toBe(true);
@@ -29,14 +40,23 @@ describe('aerobic base phase (event at altitude)', () => {
     const settings = { ...DEFAULT_SETTINGS, startDate: '2027-04-05', event: trek };
     let day = '2027-05-03';
     while (kindForDay(day, true) !== 'hr_zone' || kindForDay(day, true, true) !== 'hr_zone') day = addDays(day, 1);
-    const hrWalk: Activity = {
-      id: 'hr', sport: 'walk', start: startOfDay(addDays(day, -2)).getTime(), end: startOfDay(addDays(day, -2)).getTime() + 3_600_000,
-      durationS: 3600, distanceM: 5000, hr: [{ t: 0, bpm: 120 }, { t: 1000, bpm: 121 }], origin: 't',
-    };
-    const make = (aerobic: boolean) =>
-      generateGoal({ date: day, settings, activities: [hrWalk], history: [], dayKm: 5, aerobic }).goal as { zone: number; seconds: number };
+    const make = (aerobic: boolean, zone2Min = 60) =>
+      generateGoal({ date: day, settings, activities: zone2Walks(day, zone2Min, settings.maxHr), history: [], dayKm: 5, aerobic }).goal as {
+        zone: number;
+        seconds: number;
+      };
     expect(make(true).zone).toBe(2);
     expect(make(true).seconds).toBeGreaterThan(make(false).seconds);
+  });
+
+  it('never more than 25% above your usual Zone 2 time', () => {
+    const settings = { ...DEFAULT_SETTINGS, startDate: '2027-04-05', event: trek };
+    let day = '2027-05-03';
+    while (kindForDay(day, true, true) !== 'hr_zone') day = addDays(day, 1);
+    // 5 km a day at ~12 min/km would be 60 min, 70% of it 42 min; you usually do 20 min in Zone 2.
+    const g = generateGoal({ date: day, settings, activities: zone2Walks(day, 20, settings.maxHr), history: [], dayKm: 5, aerobic: true });
+    expect((g.goal as { seconds: number }).seconds).toBe(25 * 60);
+    expect(g.meta!.notes.join(' ')).toContain('usual Zone 2 time is 20 min');
   });
 
   it('counts this week’s Zone 2 minutes, any sport', () => {

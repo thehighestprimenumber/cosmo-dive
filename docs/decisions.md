@@ -2,6 +2,15 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-02: Zone 2 goals follow your real Zone 2 time
+
+The owner got "40 min in Zone 2", far more than she usually does. Heart-rate goals came only from the day's km share (its walking time × 50%, or 70% in the aerobic phase for the trek), whatever time she really spends in the zone.
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Cap | A heart-rate goal is at most 25% above your usual time in that zone (median of days with some), never under 15 min; 20 min until 3 such days are known. As you do more, it grows | `ZONE_STEP`, `ZONE_MIN_S`, `ZONE_START_S`, `usualZoneSeconds` in `src/domain/generator.ts` |
+| Today | `PLAN_VERSION` 14: today's goal is redone if not done yet | |
+
 ## 2026-11-29: long walk on a map
 
 | Topic | Decision | Why / how to change |
