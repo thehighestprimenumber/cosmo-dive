@@ -139,7 +139,7 @@ export default function CalendarScreen() {
                       ? ` · ${formatMinutes(day.value)} moved`
                       : ''}
                 </Text>
-                {day.meta?.strength && (
+                {day.meta?.strength && settings.strengthInGoal && (
                   <>
                     <Text style={[styles.body, { marginTop: 6 }]}>
                       {day.strengthDone ? '✅' : '💪'} + {day.meta.strength.minutes} min of strength ·{' '}

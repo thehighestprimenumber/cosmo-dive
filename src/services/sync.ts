@@ -281,7 +281,8 @@ export async function refresh(
   const progressFor = (daily: DailyGoal | undefined, d: DateKey): Progress | null => {
     if (!daily?.goal) return null;
     const p = progressOf(daily.goal, activitiesOn(d, activities), settings);
-    const st = daily.meta?.strength;
+    // With strength off in Settings, no day asks for it (not even days made while it was on).
+    const st = settings.strengthInGoal ? daily.meta?.strength : undefined;
     if (!st) return p;
     const stDone = strengthDone(st, d, strengthTicks, activities);
     return { ...p, done: p.done && (stDone || bigDay(p.value, p.target)), strength: { ...st, done: stDone } };
@@ -592,7 +593,7 @@ export async function refresh(
       {
         ...h,
         status: streak.statuses.get(h.date) ?? 'none',
-        ...(h.meta?.strength
+        ...(h.meta?.strength && settings.strengthInGoal
           ? { strengthDone: strengthDone(h.meta.strength, h.date, strengthTicks, activities), strengthTicked: strengthTicks.includes(h.date) }
           : {}),
       },
@@ -674,7 +675,7 @@ export async function refresh(
       thisWeek: strengthDaysIn(strengthDays, thisMonday),
       today: strengthDays.includes(today),
       ticked: strengthTicks.includes(today),
-      target: goals.get(today)?.meta?.strength ?? null,
+      target: settings.strengthInGoal ? (goals.get(today)?.meta?.strength ?? null) : null,
     },
     plan,
     nextPlan,

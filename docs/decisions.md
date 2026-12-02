@@ -36,7 +36,7 @@ The owner wants strength in the goal 2 days a week, with another app building th
 | What | Lower body → upper body → full body, rotating across weeks (all three get done; trekking needs legs most, and full body covers them again) | `ROTATION` |
 | Part of the goal | A day with strength is complete only with both the walking goal and the strength part; otherwise it's a day without the goal (uses a rest day). Stored in the goal (`meta.strength`), so past days never change. `PLAN_VERSION` 13: today's goal is redone if not done yet | `progressFor` in `sync.ts` |
 | Done | Ticked on Today, finished on the watch's guided routine, or a strength workout (strength training, weightlifting, calisthenics, HIIT, pilates, boot camp, exercise class) in Health Connect of 80%+ of the minutes. A 15+ min one on any other day counts for the week | So the routine app only has to write to Health Connect |
-| Off switch | Settings → "Strength in the goal" (then it's optional again, 2 a week, XP only) | `strengthInGoal` |
+| Off switch | Settings → "Strength in the goal" (then it's optional again, 2 a week, XP only). Off means no day asks for it, including past days made while it was on (they're recomputed) | `strengthInGoal`. Fixed 2026-12-02: turning it off only changed new days |
 | Coach | Knows today's strength part; if you can't do it, "rest today" frees the day | |
 
 ## 2026-11-25: the coach congratulates

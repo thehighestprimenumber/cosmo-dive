@@ -469,6 +469,12 @@ describe('refresh', () => {
     const after = await refresh(db, sourceOf(acts), s, { now });
     expect(after.days.get(first!.date)?.done).toBe(true);
     expect(after.strength.thisWeek).toContain(first!.date);
+
+    // Strength off in Settings: days made while it was on don't ask for it anymore.
+    await setExtra(db, first!.date, 'strength', false);
+    const off = await refresh(db, sourceOf(acts), { ...s, strengthInGoal: false }, { now });
+    expect(off.days.get(first!.date)?.done).toBe(true);
+    expect(off.strength.target).toBeNull();
   });
 
   it('a strength day with 2× the walking goal counts without the strength, which moves on', async () => {
