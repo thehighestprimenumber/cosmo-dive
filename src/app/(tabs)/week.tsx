@@ -63,7 +63,7 @@ export default function WeekScreen() {
 function VolumeCard() {
   const { snapshot, settings } = useApp();
   if (!snapshot || !settings) return null;
-  const { volume, doneKm, leftKm, lastWeekKm } = snapshot.week;
+  const { volume, doneKm, leftKm, lastWeekKm, targetKm } = snapshot.week;
   const ev = settings.event;
   const heading = ev
     ? `Toward ${ev.name}`
@@ -87,15 +87,22 @@ function VolumeCard() {
     <Card>
       <Label>{heading}</Label>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <Text style={styles.h2}>{volume.km} km this week</Text>
+        <Text style={styles.h2}>{targetKm} km this week</Text>
         <Text style={styles.muted}>last week {lastWeekKm} km</Text>
       </View>
       {badge && <Text style={styles.body}>{badge}</Text>}
-      <ProgressBar fraction={volume.km ? Math.min(1, doneKm / volume.km) : 0} done={leftKm === 0} />
+      <ProgressBar fraction={targetKm ? Math.min(1, doneKm / targetKm) : 0} done={leftKm === 0} />
       <Text style={styles.body}>
         {doneKm} km done · {leftKm} km left
         {snapshot.week.elevationKnown ? ` · ⛰️ ${snapshot.week.climbM} m climbed` : ''}
       </Text>
+      {targetKm < volume.km && (
+        <Text style={styles.hint}>
+          The plan’s level is {volume.km} km; this week asks {targetKm}: the long walk at its weekly size (the big one is
+          the monthly challenge){snapshot.busyDays.some((d) => d >= snapshot.plan.week && d <= addDays(snapshot.plan.week, 6)) ? ' and lighter work days' : ''}.
+          Dance and other workouts without distance count as km at your walking pace.
+        </Text>
+      )}
       <Text style={styles.body}>
         ❤️ Zone 2: {snapshot.week.zone2.minutes} of {snapshot.week.zone2.targetMin} min
       </Text>

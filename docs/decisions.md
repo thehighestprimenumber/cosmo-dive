@@ -2,6 +2,18 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-05: a lighter week: long walk, dance classes, work days
+
+The owner found the weekly km too high once the long walk shrank (its km had moved to the other days); part of her workouts are dance classes, which added no km; and in weeks with double shifts she can hardly leave home.
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Long walk | What the weekly long walk no longer asks comes off the week instead of onto the other days. The challenge week keeps the full share | `weekSplit().km`. Replaces the 2026-12-05 "the week's total doesn't change" |
+| Dance & co. | Workouts without distance that move you (dancing, kayak, swimming, "other workout"…) count their time as walking km at your pace: for distance goals, the week's km and the month's km. Strength, HIIT, pilates, yoga, stretching and breathing don't (strength has its own part) | `withMovementKm` in `src/domain/progress.ts`. Your recent weeks include them too, so the plan's level reflects all your movement |
+| Work days | A work day from your calendar asks for half a regular day (was 70%), and the other half comes off the week instead of being made up on other days | `WORK_DAY`, `weekTargetKm` in `sync.ts`. Needs your shift calendars picked in Settings → Work shifts |
+| Week tab | Shows what the week really asks, with a line explaining why it's under the plan's level | |
+| Today | `PLAN_VERSION` 16 | |
+
 ## 2026-12-05: weekly long walk from your habits; the big one is a monthly challenge
 
 The owner found a 12 km long walk every week far too much (30% of a ~40 km week). She suggested a challenge once a month, clearly marked.

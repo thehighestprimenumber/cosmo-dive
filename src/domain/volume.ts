@@ -275,9 +275,19 @@ export function weekSplit(
   event?: GoalEvent | null,
   /** Weekly long walks follow your usual longest walk; the challenge week gets the full share. */
   long?: { usualKm: number | null; challenge: boolean },
-): { longKm: number; briskKm: number; b2bKm: number; trekKm: number; regularDayKm: number; regularDays: number } {
+): {
+  /** The week's km once the long walk is its weekly size (the challenge's extra isn't spread over other days). */
+  km: number;
+  longKm: number;
+  briskKm: number;
+  b2bKm: number;
+  trekKm: number;
+  regularDayKm: number;
+  regularDays: number;
+} {
   const trekKm = sessions.trekDays && event ? event.km : 0;
-  let longKm = sessions.long ? (volume.eventWeek && event ? event.km : volume.km * LONG_SHARE) : 0;
+  const fullLongKm = sessions.long ? (volume.eventWeek && event ? event.km : volume.km * LONG_SHARE) : 0;
+  let longKm = fullLongKm;
   const capped = long && !long.challenge && long.usualKm != null && !volume.eventWeek && !volume.backToBack && !volume.preEvent;
   if (sessions.long && capped) {
     longKm = Math.min(longKm, Math.max(long.usualKm! * LONG_STEP, volume.km * LONG_MIN_SHARE));
@@ -287,8 +297,9 @@ export function weekSplit(
   const keyDays = (sessions.long ? 1 : 0) + (sessions.brisk ? 1 : 0) + (sessions.backToBack ? 1 : 0) + sessions.trekDays;
   const trainingDays = Math.max(1, 7 - restDaysPerWeek);
   const regularDays = Math.max(1, trainingDays - keyDays);
-  const regularDayKm = Math.max(0, volume.km - longKm - briskKm - b2bKm - trekKm * sessions.trekDays) / regularDays;
+  const regularDayKm = Math.max(0, volume.km - fullLongKm - briskKm - b2bKm - trekKm * sessions.trekDays) / regularDays;
   return {
+    km: round1(volume.km - (fullLongKm - longKm)),
     longKm: round1(longKm),
     briskKm: round1(briskKm),
     b2bKm: round1(b2bKm),

@@ -466,10 +466,13 @@ function CoachNote({ today, syncedAt }: { today: string; syncedAt: number }) {
 function DistanceBreakdown({ activities, rideFactor }: { activities: Activity[]; rideFactor: number }) {
   const walkM = activities.filter((a) => a.sport === 'walk').reduce((t, a) => t + (a.distanceM ?? 0), 0);
   const rideM = activities.filter((a) => a.sport === 'ride').reduce((t, a) => t + (a.distanceM ?? 0), 0);
-  if (rideM < 100) return null;
+  const otherM = activities.reduce((t, a) => t + (a.sport === 'other' ? (a.equivalentM ?? 0) : 0), 0);
+  if (rideM < 100 && otherM < 100) return null;
   return (
     <Text style={styles.hint}>
-      {formatKm(walkM)} walked + {formatKm(rideM)} by bike (counts ÷{rideFactor} = {formatKm(rideM / rideFactor)})
+      {formatKm(walkM)} walked
+      {rideM >= 100 ? ` + ${formatKm(rideM)} by bike (counts ÷${rideFactor} = ${formatKm(rideM / rideFactor)})` : ''}
+      {otherM >= 100 ? ` + ${formatKm(otherM)} from dance and other workouts (their time at your walking pace)` : ''}
     </Text>
   );
 }

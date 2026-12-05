@@ -13,7 +13,7 @@ import {
   saveWeekPlan,
 } from '../data/db';
 import { isAerobicPhase, WEEKLY_ZONE2_SHARE, zone2Minutes } from '../domain/aerobic';
-import { withAllDayWalking } from '../domain/allday';
+import { DEFAULT_PACE_S_PER_M, withAllDayWalking } from '../domain/allday';
 import { ACTIVE_TIME_DAYS, combineActive, intensitySeconds, raisedBpm, raisedSeconds } from '../domain/activeTime';
 import { cycleInfo, isPeriodWeek, nextPeriod, type Period } from '../domain/cycle';
 import { hasElevationData, longWalkClimb, typicalClimbPerKm } from '../domain/elevation';
@@ -56,7 +56,7 @@ import {
 } from '../domain/game';
 import { addDays, dateRange, daysBetween, endOfDay, mondayOf, startOfDay, toDateKey } from '../domain/dates';
 import { baselineFor, generateGoal, LOOKBACK_DAYS, PLAN_VERSION } from '../domain/generator';
-import { activitiesOn, progressOf } from '../domain/progress';
+import { activitiesOn, progressOf, withMovementKm } from '../domain/progress';
 import { usualStartTime, type TimeOfDay } from '../domain/habits';
 import { readinessFor, type Night, type ReadinessLevel } from '../domain/readiness';
 import { computeStreak, type StreakState } from '../domain/streak';
@@ -68,7 +68,8 @@ export const RECHECK_DAYS = 35;
 /** Never back-fill more than this many days of goals after a long break. */
 const BACKFILL_MAX_DAYS = 90;
 /** A regular goal on a work day is 70% of the day's share. */
-const WORK_DAY = 0.7;
+/** A work day (from your calendar) asks for half a regular day; the other half isn't made up elsewhere. */
+const WORK_DAY = 0.5;
 
 export type DayView = {
   date: DateKey;
@@ -130,6 +131,8 @@ export type Snapshot = {
     volume: WeekVolume;
     split: ReturnType<typeof weekSplit>;
     doneKm: number;
+    /** What the week really asks: the long walk at its weekly size, minus what work days don't ask. */
+    targetKm: number;
     leftKm: number;
     lastWeekKm: number;
     /** The 4 weeks before this one, oldest first. */
@@ -265,7 +268,10 @@ export async function refresh(
     : [];
   const moveActive = intensitySeconds(moveIntervals, sessions);
   const activeSeconds = combineActive(moveActive, hrActive);
-  const activities = withAllDayWalking(sessions, dailyDistance, walkingPace(sessions) ?? undefined, activeSeconds);
+  const activities = withMovementKm(
+    withAllDayWalking(sessions, dailyDistance, walkingPace(sessions) ?? undefined, activeSeconds),
+    walkingPace(sessions) ?? DEFAULT_PACE_S_PER_M,
+  );
 
   // How hard key sessions felt (your ratings), and strength sessions ticked off.
   const feelings = await loadFeelings(db, addDays(fetchFrom, -7), today);
@@ -410,6 +416,15 @@ export async function refresh(
       { usualKm: usualLongKm(activities, p.week), challenge: isChallengeWeek(p.week, p.volume, cycle) },
     );
   };
+  /**
+   * What the week really asks: its km with the long walk at its weekly size,
+   * minus what work days don't ask (the other days don't make it up).
+   */
+  const weekTargetKm = (p: WeekPlan) => {
+    const split = splitOf(p);
+    const workDays = busy.filter((d) => d >= p.week && d <= addDays(p.week, 6) && !sessionOn(p, d)).length;
+    return Math.round((split.km - workDays * split.regularDayKm * (1 - WORK_DAY)) * 10) / 10;
+  };
   /** The long walk's story: weekly (a step over your usual) or this month's challenge. */
   const longNotes = (p: WeekPlan, kind: string): { challenge: boolean; notes: string[] } => {
     if (kind !== 'long_walk') return { challenge: false, notes: [] };
@@ -513,7 +528,7 @@ export async function refresh(
           const keyAhead = dayPlan.sessions.filter((x) => !x.dropped && x.day >= date);
           const dayKm = rebalancedDayKm({
             plannedDayKm: split.regularDayKm,
-            weekKm: volume.km,
+            weekKm: weekTargetKm(dayPlan),
             doneKm,
             keyKmLeft: keyAhead.reduce((t, x) => t + keyKm(x, split), 0),
             daysLeft: daysBetween(date, addDays(monday, 6)) + 1,
@@ -525,8 +540,8 @@ export async function refresh(
           const shareKm =
             Math.round(dayKm * (workDay ? WORK_DAY : 1) * (coachLight ? coachLight.factor : 1) * 10) / 10;
           const planNotes = [
-            `This week: ${volume.km} km (${Math.round(doneKm * 10) / 10} done so far). Today’s share: ${shareKm} km.`,
-            ...(workDay ? ['Work day (from your calendar): a lighter goal; the other days make up for it.'] : []),
+            `This week: ${weekTargetKm(dayPlan)} km (${Math.round(doneKm * 10) / 10} done so far). Today’s share: ${shareKm} km.`,
+            ...(workDay ? ['Work day (from your calendar): half a regular day, not made up on other days.'] : []),
             ...(coachLight
               ? [
                   coachLight.factor < 1
@@ -719,7 +734,8 @@ export async function refresh(
         volume,
         split: splitOf(plan),
         doneKm: Math.round(doneKm * 10) / 10,
-        leftKm: Math.max(0, Math.round((volume.km - doneKm) * 10) / 10),
+        targetKm: weekTargetKm(plan),
+        leftKm: Math.max(0, Math.round((weekTargetKm(plan) - doneKm) * 10) / 10),
         lastWeekKm: Math.round(weekKm(activities, addDays(thisMonday, -7), rf) * 10) / 10,
         recentWeeksKm: [4, 3, 2, 1].map((w) => Math.round(weekKm(activities, addDays(thisMonday, -7 * w), rf) * 10) / 10),
         zone2: (() => {

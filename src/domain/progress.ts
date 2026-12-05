@@ -2,9 +2,10 @@ import { toDateKey } from './dates';
 import type { Activity, DateKey, GoalSpec, Progress, Settings } from './types';
 import { secondsInZone } from './zones';
 
-/** Distance in walk-equivalent metres: rides count 1/rideFactor. */
+/** Distance in walk-equivalent metres: rides count 1/rideFactor; dance and other moving workouts their time at your walking pace. */
 export function walkEquivalentMeters(a: Activity, rideFactor: number): number {
-  if (a.distanceM == null || a.sport === 'other') return 0;
+  if (a.sport === 'other') return a.equivalentM ?? 0;
+  if (a.distanceM == null) return 0;
   return a.sport === 'walk' ? a.distanceM : a.distanceM / rideFactor;
 }
 
@@ -123,4 +124,22 @@ export function dedupeActivities(activities: Activity[]): Activity[] {
     if (!dup) kept.push(a);
   }
   return kept.sort((a, b) => a.start - b.start);
+}
+
+/** Workouts that don't move you along: they count for time goals, not as km. */
+const NOT_KM = new Set([
+  'strength training', 'weightlifting', 'calisthenics', 'pilates', 'yoga', 'stretching',
+  'guided breathing', 'meditation', 'boot camp', 'high intensity interval training',
+]);
+
+/**
+ * Dance classes, kayaking, swimming…: workouts without distance that still
+ * move you count their time as walking km at your pace (seconds per metre).
+ */
+export function withMovementKm(activities: Activity[], paceSPerM: number): Activity[] {
+  return activities.map((a) =>
+    a.sport === 'other' && !(a.label && NOT_KM.has(a.label)) && a.durationS > 0
+      ? { ...a, equivalentM: Math.round(a.durationS / paceSPerM) }
+      : a,
+  );
 }

@@ -37,6 +37,11 @@ export type Activity = {
   ascentM?: number | null;
   /** Not a recorded workout: the rest of the day's distance (see allday.ts). */
   synthetic?: boolean;
+  /**
+   * Workouts without distance that move you (dance, kayak…): their time as
+   * walking km at your pace, so they count toward distance goals and the week.
+   */
+  equivalentM?: number;
 };
 
 export type HrZone = 1 | 2 | 3 | 4 | 5;

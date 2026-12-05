@@ -455,3 +455,16 @@ describe('raising the aim', () => {
     expect(aimSuggestion(null, 9, '2026-11-20', null)).toBeNull();
   });
 });
+
+describe('dance and other workouts without distance', () => {
+  it('count their time as walking km at your pace; strength and yoga do not', async () => {
+    const { withMovementKm, walkEquivalentMeters, measure } = await import('./progress');
+    const w = (label: string, min: number) =>
+      ({ id: label, sport: 'other', label, start: 0, end: min * 60_000, durationS: min * 60, distanceM: null, hr: [], origin: 't' }) as const;
+    const [dance, strength, yoga] = withMovementKm([w('dancing', 60), w('strength training', 40), w('yoga', 30)], 0.72);
+    expect(walkEquivalentMeters(dance, 3)).toBe(5000); // 60 min at 12 min/km
+    expect(walkEquivalentMeters(strength, 3)).toBe(0);
+    expect(walkEquivalentMeters(yoga, 3)).toBe(0);
+    expect(measure({ kind: 'distance', meters: 4000, suggestedSport: 'walk' }, [dance], { rideFactor: 3, maxHr: 185 })).toBe(5000);
+  });
+});

@@ -140,8 +140,11 @@ describe('weekly volume', () => {
     expect(weekSplit(v, 2, s, null, { usualKm: 2, challenge: false }).longKm).toBe(6); // never under 15% of the week
     expect(weekSplit(v, 2, s, null, { usualKm: 20, challenge: false }).longKm).toBe(12); // never over 30%
     expect(weekSplit(v, 2, s, null, { usualKm: 7, challenge: true }).longKm).toBe(12);
-    // The shorter long walk's km go to the other days.
-    expect(weekSplit(v, 2, s, null, { usualKm: 7, challenge: false }).regularDayKm).toBeGreaterThan(weekSplit(v, 2, s).regularDayKm);
+    // The shorter long walk's km come off the week, not onto the other days.
+    const capped = weekSplit(v, 2, s, null, { usualKm: 7, challenge: false });
+    expect(capped.regularDayKm).toBe(weekSplit(v, 2, s).regularDayKm);
+    expect(capped.km).toBe(35.7); // 40 − (12 − 7.7)
+    expect(weekSplit(v, 2, s, null, { usualKm: 7, challenge: true }).km).toBe(40);
   });
 
   it('the challenge is the week of the month’s last Sunday, not on light weeks', () => {
