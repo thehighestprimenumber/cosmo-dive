@@ -31,6 +31,20 @@ const ctx: ChatCheckContext = {
 };
 
 describe('chat proposals', () => {
+  it('moves the monthly challenge to another week: not its own, not too far, never the period week, not once done', () => {
+    const c = { ...ctx, challenge: { month: '2026-11', week: MONDAY, periodWeeks: [addDays(MONDAY, 14)], done: false } };
+    expect(checkChatAction({ type: 'move_challenge', month: '', from: '', to: addDays(NEXT, 3) }, c)).toMatchObject({
+      ok: true,
+      action: { type: 'move_challenge', month: '2026-11', from: MONDAY, to: NEXT },
+      change: '🏆 Monthly challenge: week of 23/11 → week of 30/11',
+    });
+    expect(checkChatAction({ type: 'move_challenge', month: '', from: '', to: WED }, c).ok).toBe(false); // already there
+    expect(checkChatAction({ type: 'move_challenge', month: '', from: '', to: addDays(MONDAY, 15) }, c)).toMatchObject({ ok: false, why: 'that’s your period week' });
+    expect(checkChatAction({ type: 'move_challenge', month: '', from: '', to: addDays(MONDAY, 70) }, c).ok).toBe(false);
+    expect(checkChatAction({ type: 'move_challenge', month: '', from: '', to: NEXT }, { ...c, challenge: { ...c.challenge, done: true } }).ok).toBe(false);
+    expect(checkChatAction({ type: 'move_challenge', month: '', from: '', to: NEXT }, ctx).ok).toBe(false); // no challenge known
+  });
+
   it('rest today and another goal type today, only while today isn’t done', () => {
     expect(checkChatAction({ type: 'rest_today', date: WED }, ctx)).toMatchObject({ ok: true, change: 'Today: rest day 🛌' });
     expect(checkChatAction({ type: 'rest_today', date: WED }, { ...ctx, todayDone: true }).ok).toBe(false);

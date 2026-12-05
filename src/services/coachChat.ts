@@ -28,6 +28,7 @@ The app's rules already make a sound plan: weekly km grow at most 10% a week tow
 Changes you can propose (at most ${MAX_CHAT_PROPOSALS} per answer, only when they help; often none):
 - rest_today: today becomes a rest day that doesn't use one of their weekly rest days (and today's key session moves on). For pain, illness, exhaustion, or a day with no room at all.
 - today_kind: switch today's goal to distance, duration or hr_zone (kind), and/or make it lighter with factor (0.3–1 of today's share; e.g. 0.4 when they ask for something short and easy). Use the factor whenever they ask for less, not only a different type. A day you adjust is always an easy one: heart-rate goals become zone 2.
+- move_challenge: move the 🏆 monthly challenge walk (the month's big long walk; see monthlyChallenge in the data) to another week (to = any day of that week, YYYY-MM-DD; this week up to 6 weeks ahead, never their period week). Its week then has the weekly-size long walk instead. Use it when they ask to move the challenge, or when this challenge week is clearly a bad one (shifts, illness, travel).
 - period_started: their period started on a day (to = YYYY-MM-DD, today or up to 10 days ago). Records it like the Week tab's "My period started today": the week with most of it becomes the light week (25% less, zone 2, no pace push). Propose it whenever they mention their period started and it isn't recorded; prefer it over scale_week for that.
 - move_session: move a key session (session id, week = its Monday) to a free day of that week.
 - scale_week: change a week's km by a factor (week = its Monday). This week: only lighter. Next week (exists from Sunday evening): lighter, or slightly more if they're clearly ahead.
@@ -48,6 +49,7 @@ function checkContext(snap: Snapshot, settings: Settings): ChatCheckContext {
     nextPlan: snap.nextPlan,
     doneKm: snap.week.doneKm,
     periodStarts: settings.periodStarts,
+    challenge: snap.challenge.upcoming,
   };
 }
 
@@ -78,6 +80,7 @@ function contextFor(snap: Snapshot, settings: Settings, now: Date) {
       ? { ...snap.strength.target, done: snap.strength.today, partOfTheGoal: true }
       : null,
     busyDays: snap.busyDays,
+    monthlyChallenge: snap.challenge.upcoming,
     forecast: snap.weather.forecast,
   });
 }
@@ -156,6 +159,12 @@ export async function decideChatProposal(
     if (a.type === 'period_started') {
       const starts = settings.periodStarts.filter((d) => d !== a.date);
       result.settingsPatch = { periodStarts: undo ? starts : [...starts, a.date].sort().slice(-24) };
+      result.refresh = { regenerateToday: true };
+    } else if (a.type === 'move_challenge') {
+      const moves = { ...settings.challengeMoves };
+      if (undo) delete moves[a.month];
+      else moves[a.month] = a.to;
+      result.settingsPatch = { challengeMoves: moves };
       result.refresh = { regenerateToday: true };
     } else if (a.type === 'rest_today' || a.type === 'today_kind') {
       if (a.date !== today) return { message, error: 'That was for another day.' };

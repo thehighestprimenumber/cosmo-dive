@@ -171,6 +171,12 @@ describe('weekly volume', () => {
     expect(challengeWeekOf('2026-12', late)).not.toBe('2026-12-14');
   });
 
+  it('a moved challenge: the new week has it, the old one doesn’t (even across months)', () => {
+    expect(isChallengeWeek('2026-12-28', null, null, { '2026-12': '2026-12-28' })).toBe(true); // into January's first week
+    expect(isChallengeWeek('2026-12-21', null, null, { '2026-12': '2026-12-28' })).toBe(false);
+    expect(challengeWeekOf('2026-12', null, { '2026-12': '2026-12-28' })).toBe('2026-12-28');
+  });
+
   it('your usual longest walk: the median of recent weeks’ longest outing', () => {
     const acts = [walk('2026-11-03', 6), walk('2026-11-04', 3), walk('2026-11-10', 8), walk('2026-11-18', 7), walk('2026-11-25', 30)];
     expect(usualLongKm(acts, MON)).toBe(7); // weeks of 3 Nov, 10 Nov, 16 Nov: 6, 8, 7 (25 Nov is after)

@@ -1,5 +1,6 @@
 import { checkAction, type CoachAction, type ProposalStatus } from './coach';
-import { addDays, daysBetween } from './dates';
+import { addDays, daysBetween, mondayOf } from './dates';
+import { CHALLENGE_MOVE_WEEKS } from './volume';
 import { formatValue, goalTitle } from './format';
 import { freeDays, isMovable, sessionById, sessionOn, type SessionKind, type WeekPlan } from './plan';
 import type { DateKey, DayStatus, GoalEvent, GoalMeta, GoalSpec, Progress, RegularKind, Settings } from './types';
@@ -22,7 +23,9 @@ export type ChatAction =
    * Today's goal: another type (as with the chips on Today) and/or lighter
    * (factor 0.3–1, e.g. 0.4 for a short easy day). kind null = same type.
    */
-  | { type: 'today_kind'; date: DateKey; kind: RegularKind | null; factor?: number };
+  | { type: 'today_kind'; date: DateKey; kind: RegularKind | null; factor?: number }
+  /** Move this month's challenge walk to another week (`to`: any day of that week). */
+  | { type: 'move_challenge'; month: string; from: DateKey; to: DateKey };
 
 export type ChatProposal = {
   id: string;
@@ -55,6 +58,7 @@ export const MAX_CHAT_PROPOSALS = 2;
 /** The coach can make today's goal as light as 30% of the day's share (less than that: rest today). */
 export const MIN_TODAY_FACTOR = 0.3;
 
+const dayMonth = (d: DateKey) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
 const weekdayOf = (d: DateKey) =>
   ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T12:00:00').getDay()];
 
@@ -92,6 +96,8 @@ export type ChatContextInput = {
   strengthToday?: { focus: string; minutes: number; done: boolean; partOfTheGoal: boolean } | null;
   /** Work days from your calendar (this week and next). */
   busyDays?: DateKey[];
+  /** The 🏆 monthly challenge that's coming (or this week's). */
+  monthlyChallenge?: { month: string; week: DateKey; done: boolean };
   /** The next days' forecast, if a town is set. */
   forecast?: { date: DateKey; rainChance: number; rainMm: number; tempMax: number; windMax: number }[];
 };
@@ -162,6 +168,7 @@ export function buildChatContext(i: ChatContextInput) {
     strengthSessionsThisWeek: i.strengthThisWeek ?? 0,
     strengthToday: i.strengthToday ?? null,
     workDays: (i.busyDays ?? []).filter((d) => d >= today),
+    monthlyChallenge: i.monthlyChallenge ? { week: i.monthlyChallenge.week, done: i.monthlyChallenge.done } : null,
     forecast: (i.forecast ?? []).slice(0, 8),
     streak: i.streak,
     restDaysPerWeek: settings.restDaysPerWeek,
@@ -184,12 +191,30 @@ export type ChatCheckContext = {
   doneKm: number;
   /** Period starts already recorded ("started today" taps). */
   periodStarts?: DateKey[];
+  /** The challenge that can be moved now (its month and week), and the period weeks ahead (never a challenge). */
+  challenge?: { month: string; week: DateKey; periodWeeks: DateKey[]; done: boolean };
 };
 
 export type ChatChecked = { ok: true; action: ChatAction; change: string; adjusted?: string } | { ok: false; why: string };
 
 export function checkChatAction(a: ChatAction, c: ChatCheckContext): ChatChecked {
   switch (a.type) {
+    case 'move_challenge': {
+      const ch = c.challenge;
+      if (!ch) return { ok: false, why: 'no challenge to move' };
+      if (ch.done) return { ok: false, why: 'this challenge is already done' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(a.to)) return { ok: false, why: 'pick a day of the week to move it to' };
+      const to = mondayOf(a.to);
+      const thisMonday = mondayOf(c.today);
+      if (to === ch.week) return { ok: false, why: 'it’s already that week' };
+      if (to < thisMonday || daysBetween(thisMonday, to) > 7 * CHALLENGE_MOVE_WEEKS) return { ok: false, why: 'only to this week or the next 6' };
+      if (ch.periodWeeks.includes(to)) return { ok: false, why: 'that’s your period week' };
+      return {
+        ok: true,
+        action: { type: 'move_challenge', month: ch.month, from: ch.week, to },
+        change: `🏆 Monthly challenge: week of ${dayMonth(ch.week)} → week of ${dayMonth(to)}`,
+      };
+    }
     case 'period_started': {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date) || a.date > c.today || daysBetween(a.date, c.today) > 10) {
         return { ok: false, why: 'only a day in the last 10' };
@@ -272,10 +297,10 @@ export const CHAT_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          type: { type: 'string', enum: ['move_session', 'scale_week', 'rest_today', 'today_kind', 'period_started'] },
+          type: { type: 'string', enum: ['move_session', 'scale_week', 'rest_today', 'today_kind', 'period_started', 'move_challenge'] },
           week: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'move_session / scale_week: the Monday of the week (YYYY-MM-DD).' },
           session_id: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-          to: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'move_session: a free day, YYYY-MM-DD. period_started: the day it started, YYYY-MM-DD.' },
+          to: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'move_session: a free day, YYYY-MM-DD. period_started: the day it started, YYYY-MM-DD. move_challenge: any day of the week to move it to, YYYY-MM-DD.' },
           factor: {
             anyOf: [{ type: 'number' }, { type: 'null' }],
             description: 'scale_week: e.g. 0.85 for 15% fewer km. today_kind: optional, today’s share × factor (0.3–1), e.g. 0.4 for a short easy day.',
@@ -316,6 +341,9 @@ export function chatReplyFrom(raw: unknown, c: ChatCheckContext, id: string, at:
     if (!reason) continue;
     let action: ChatAction | null = null;
     if (p.type === 'rest_today') action = { type: 'rest_today', date: c.today };
+    else if (p.type === 'move_challenge' && str(p.to)) {
+      action = { type: 'move_challenge', month: c.challenge?.month ?? '', from: c.challenge?.week ?? '', to: p.to as string };
+    }
     else if (p.type === 'period_started') action = { type: 'period_started', date: str(p.to) ?? c.today };
     else if (p.type === 'today_kind' && (str(p.kind) || typeof p.factor === 'number')) {
       action = {

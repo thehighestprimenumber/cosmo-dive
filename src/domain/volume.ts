@@ -244,7 +244,8 @@ export function usualLongKm(activities: Activity[], monday: DateKey): number | n
  * falls in that month. Never your period week; with your cycle known, the week
  * with the most high-energy (follicular) days; otherwise the month's last week.
  */
-export function challengeWeekOf(month: string, cycle: CycleInfo | null): DateKey {
+export function challengeWeekOf(month: string, cycle: CycleInfo | null, moves: Record<string, DateKey> = {}): DateKey {
+  if (moves[month]) return moves[month];
   const weeks: DateKey[] = [];
   for (let d = `${month}-01`; d.slice(0, 7) === month; d = addDays(d, 1)) {
     if (daysBetween(mondayOf(d), d) === 6) weeks.push(mondayOf(d));
@@ -258,9 +259,37 @@ export function challengeWeekOf(month: string, cycle: CycleInfo | null): DateKey
 }
 
 /** Whether the week starting `monday` has the month's challenge (and isn't a light, pre-event, event or back-to-back week). */
-export function isChallengeWeek(monday: DateKey, volume?: WeekVolume | null, cycle: CycleInfo | null = null): boolean {
+export function isChallengeWeek(
+  monday: DateKey,
+  volume?: WeekVolume | null,
+  cycle: CycleInfo | null = null,
+  moves: Record<string, DateKey> = {},
+): boolean {
   if (volume && (volume.light || volume.preEvent || volume.eventWeek || volume.backToBack)) return false;
-  return challengeWeekOf(addDays(monday, 6).slice(0, 7), cycle) === monday;
+  // A challenge moved here (possibly from the month before) counts too.
+  if (Object.values(moves).includes(monday)) return true;
+  return challengeWeekOf(addDays(monday, 6).slice(0, 7), cycle, moves) === monday;
+}
+
+/** Up to how many weeks ahead a challenge can move. */
+export const CHALLENGE_MOVE_WEEKS = 6;
+
+/**
+ * The challenge you can move now: this week's if it's the challenge week,
+ * otherwise the next one coming (this month's or next month's).
+ */
+export function upcomingChallenge(
+  thisMonday: DateKey,
+  cycle: CycleInfo | null,
+  moves: Record<string, DateKey>,
+): { month: string; week: DateKey } {
+  for (let w = thisMonday, i = 0; i < 10; w = addDays(w, 7), i++) {
+    const month = addDays(w, 6).slice(0, 7);
+    const moved = Object.entries(moves).find(([, m]) => m === w);
+    if (moved) return { month: moved[0], week: w };
+    if (challengeWeekOf(month, cycle, moves) === w) return { month, week: w };
+  }
+  return { month: addDays(thisMonday, 6).slice(0, 7), week: thisMonday };
 }
 
 /**

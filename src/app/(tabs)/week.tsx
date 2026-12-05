@@ -132,7 +132,7 @@ function VolumeCard() {
 }
 
 function WeekList({ plan }: { plan: WeekPlan }) {
-  const { snapshot, settings, moveKeySession, syncing } = useApp();
+  const { snapshot, settings, moveKeySession, syncing, updateSettings, refresh } = useApp();
   const [moving, setMoving] = useState<string | null>(null);
   if (!snapshot || !settings) return null;
   const today = snapshot.today;
@@ -142,7 +142,20 @@ function WeekList({ plan }: { plan: WeekPlan }) {
   const challenge = snapshot.challenge.weeks.includes(plan.week);
   const trekIndex = (s: KeySession) => plan.sessions.filter((x) => x.kind === 'trek_day').indexOf(s) + 1;
 
-  const { thisMonth, byCycle } = snapshot.challenge;
+  const { thisMonth, byCycle, upcoming } = snapshot.challenge;
+  /** To the next week that isn't your period week. */
+  const moveChallenge = async () => {
+    let to = addDays(plan.week, 7);
+    while (upcoming.periodWeeks.includes(to)) to = addDays(to, 7);
+    await updateSettings({ challengeMoves: { ...settings.challengeMoves, [upcoming.month]: to } });
+    await refresh({ regenerateToday: true });
+  };
+  const undoMove = async () => {
+    const moves = { ...settings.challengeMoves };
+    delete moves[upcoming.month];
+    await updateSettings({ challengeMoves: moves });
+    await refresh({ regenerateToday: true });
+  };
   const isThisWeek = plan.week <= today && addDays(plan.week, 6) >= today;
   const challengeNote = !isThisWeek
     ? ''
@@ -154,6 +167,21 @@ function WeekList({ plan }: { plan: WeekPlan }) {
   return (
     <Card>
       {challengeNote ? <Text style={[styles.hint, { marginBottom: 6 }]}>{challengeNote}</Text> : null}
+      {isThisWeek && upcoming.week === plan.week && !upcoming.done && (
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
+          <View style={{ flex: 1 }}>
+            <Button variant="secondary" title="🏆 Move the challenge to next week" onPress={() => void moveChallenge()} disabled={syncing} />
+          </View>
+        </View>
+      )}
+      {isThisWeek && upcoming.moved && upcoming.week !== plan.week && (
+        <Text style={[styles.hint, { marginBottom: 6 }]}>
+          You moved this month’s challenge.{' '}
+          <Text style={{ color: colors.accent, fontWeight: '700' }} onPress={() => void undoMove()}>
+            Undo
+          </Text>
+        </Text>
+      )}
       {days.map((d) => {
         const session = sessionOn(plan, d);
         const view = snapshot.days.get(d);

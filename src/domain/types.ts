@@ -175,6 +175,8 @@ export type Settings = {
   workCalendars: string[];
   /** Your town, for the forecast (only its coordinates are sent to Open-Meteo). */
   weatherPlace: { name: string; lat: number; lon: number } | null;
+  /** Monthly challenges you moved: month (YYYY-MM) → the Monday of the week it moved to. */
+  challengeMoves: Record<string, DateKey>;
   /** Where your long walks start on the route map (the last place you tapped). */
   routeCenter: { lat: number; lon: number } | null;
   /** Weather suggestions you answered "Not now" to. */
@@ -216,6 +218,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'startDate'> = {
   workCalendars: [],
   weatherPlace: null,
   routeCenter: null,
+  challengeMoves: {},
   weatherDismissed: [],
   backupFolder: null,
   lastAutoBackup: null,

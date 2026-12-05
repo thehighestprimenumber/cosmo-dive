@@ -2,6 +2,16 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-05: move the monthly challenge
+
+The coach couldn't move today's challenge to next week: it had no action for it (the challenge week was only computed).
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Moves | Stored per month (`challengeMoves`: month → the Monday of the new week). The old week gets the weekly-size long walk; the new one the challenge (even if it's in the next month) | `challengeWeekOf` / `isChallengeWeek` / `upcomingChallenge` in `src/domain/volume.ts` |
+| Coach | New chat proposal `move_challenge`: this week up to 6 weeks ahead, never a period week, not once the challenge is done. Undo puts it back | `checkChatAction` |
+| Week tab | "🏆 Move the challenge to next week" on the challenge week (skips a period week); "You moved this month's challenge · Undo" | |
+
 ## 2026-12-05: a lighter week: long walk, dance classes, work days
 
 The owner found the weekly km too high once the long walk shrank (its km had moved to the other days); part of her workouts are dance classes, which added no km; and in weeks with double shifts she can hardly leave home.

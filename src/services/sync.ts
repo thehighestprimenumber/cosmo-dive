@@ -39,7 +39,7 @@ import type { WeatherSource } from './weather';
 import { weatherSuggestions, type DayForecast, type WeatherSuggestion } from '../domain/weather';
 import { hardestIn, sessionToRate } from '../domain/effort';
 import { type StrengthTarget, bigDay, FOCUS_NAME, STRENGTH_XP, strengthDaysIn, strengthDone, strengthDoneDays, strengthFor } from '../domain/strength';
-import { challengeWeekOf, isChallengeWeek, planVolume, rebalancedDayKm, recentWeeksKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from '../domain/volume';
+import { CHALLENGE_MOVE_WEEKS, challengeWeekOf, isChallengeWeek, planVolume, upcomingChallenge, rebalancedDayKm, recentWeeksKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from '../domain/volume';
 import { generateKeySession } from '../domain/sessions';
 import { withCoachFactor } from '../domain/coach';
 import { coachRestNotes, recoveryAfter } from '../domain/recovery';
@@ -95,7 +95,13 @@ export type Snapshot = {
   /** Today is this month's challenge walk. */
   todayChallenge: boolean;
   /** Monthly challenge: the challenge weeks among this and next week's plans, and this month's (its Monday). */
-  challenge: { weeks: DateKey[]; thisMonth: DateKey; byCycle: boolean };
+  challenge: {
+    weeks: DateKey[];
+    thisMonth: DateKey;
+    byCycle: boolean;
+    /** The challenge you can move now: this week's, or the next one. */
+    upcoming: { month: string; week: DateKey; done: boolean; moved: boolean; periodWeeks: DateKey[] };
+  };
   /** Today is a recovery day after a very big day. */
   todayRecovery: boolean;
   /** Your 1–10 ratings of key sessions, last week and this week. */
@@ -413,7 +419,7 @@ export async function refresh(
         trekDays: live.filter((x) => x.kind === 'trek_day').length,
       },
       settings.event,
-      { usualKm: usualLongKm(activities, p.week), challenge: isChallengeWeek(p.week, p.volume, cycle) },
+      { usualKm: usualLongKm(activities, p.week), challenge: isChallengeWeek(p.week, p.volume, cycle, settings.challengeMoves) },
     );
   };
   /**
@@ -428,7 +434,7 @@ export async function refresh(
   /** The long walk's story: weekly (a step over your usual) or this month's challenge. */
   const longNotes = (p: WeekPlan, kind: string): { challenge: boolean; notes: string[] } => {
     if (kind !== 'long_walk') return { challenge: false, notes: [] };
-    if (isChallengeWeek(p.week, p.volume, cycle)) {
+    if (isChallengeWeek(p.week, p.volume, cycle, settings.challengeMoves)) {
       return {
         challenge: true,
         notes: [
@@ -692,10 +698,25 @@ export async function refresh(
     todayChallenge: !!goals.get(today)?.meta?.challenge,
     challenge: {
       weeks: [plan, nextPlan]
-        .filter((p): p is WeekPlan => !!p && isChallengeWeek(p.week, p.volume, cycle))
+        .filter((p): p is WeekPlan => !!p && isChallengeWeek(p.week, p.volume, cycle, settings.challengeMoves))
         .map((p) => p.week),
-      thisMonth: challengeWeekOf(today.slice(0, 7), cycle),
+      thisMonth: challengeWeekOf(today.slice(0, 7), cycle, settings.challengeMoves),
       byCycle: !!cycle,
+      upcoming: (() => {
+        const u = upcomingChallenge(thisMonday, cycle, settings.challengeMoves);
+        // Done: its long walk is behind you (a challenge goal completed that week).
+        const done = history.some(
+          (h) => h.date >= u.week && h.date <= addDays(u.week, 6) && h.meta?.challenge && h.done,
+        );
+        return {
+          ...u,
+          done,
+          moved: !!settings.challengeMoves[u.month],
+          periodWeeks: Array.from({ length: CHALLENGE_MOVE_WEEKS + 1 }, (_, i) => addDays(thisMonday, 7 * i)).filter((w) =>
+            isPeriodWeek(w, cycle),
+          ),
+        };
+      })(),
     },
     todayRecovery: !!goals.get(today)?.meta?.recovery,
     feelings: Object.fromEntries([...feelings].filter(([d]) => d >= addDays(thisMonday, -7))),
