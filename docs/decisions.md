@@ -2,6 +2,16 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-05: see the challenges ahead and block them in your calendar
+
+The owner needs to block several hours for each challenge walk, so the next ones are shown well in advance.
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| What's shown | Week tab card "🏆 Upcoming challenges": the next 3 (about 3 months), with day, km and walking time (rounded up to 15 min) | `upcomingChallenges` in `src/domain/challenge.ts` |
+| Confirmed vs estimate | This and next week's plan give the real day and km. Later ones: your usual long-walk day (this week's plan, else Saturday) and 30% of this week's km, marked "estimate: confirmed the Sunday before" | Plans only exist a week ahead |
+| Block it | "📅 Block it" opens the phone's event form prefilled (your usual walk time, else 09:00; walking time + 30 min for breaks) in a calendar that isn't a shift calendar. You confirm in the form | `addEventWithForm` in `src/services/calendar.ts`. A moved challenge doesn't move the event: change it by hand |
+
 ## 2026-12-05: move the monthly challenge
 
 The coach couldn't move today's challenge to next week: it had no action for it (the challenge week was only computed).

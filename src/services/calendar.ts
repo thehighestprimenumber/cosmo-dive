@@ -35,3 +35,21 @@ export function workCalendarFor(settings: Settings): WorkCalendar | null {
     },
   };
 }
+
+/**
+ * Opens your calendar app's "new event" form, filled in (you pick the time and
+ * save it). It goes to a calendar you can write to that isn't one of your shift
+ * calendars (those would make the day a work day): the primary one if possible.
+ */
+export async function addEventWithForm(
+  ev: { title: string; start: Date; end: Date; notes?: string },
+  workCalendars: string[],
+): Promise<'opened' | 'no-access' | 'no-calendar'> {
+  if (!(await hasCalendarAccess()) && !(await requestCalendarAccess())) return 'no-access';
+  const all = await Calendar.getCalendars(Calendar.EntityTypes.EVENT);
+  const writable = all.filter((c) => c.allowsModifications && !workCalendars.includes(c.id));
+  const cal = writable.find((c) => c.isPrimary) ?? writable[0];
+  if (!cal) return 'no-calendar';
+  await cal.addEventWithForm({ title: ev.title, startDate: ev.start, endDate: ev.end, notes: ev.notes });
+  return 'opened';
+}

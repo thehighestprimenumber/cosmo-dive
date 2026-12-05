@@ -39,7 +39,8 @@ import type { WeatherSource } from './weather';
 import { weatherSuggestions, type DayForecast, type WeatherSuggestion } from '../domain/weather';
 import { hardestIn, sessionToRate } from '../domain/effort';
 import { type StrengthTarget, bigDay, FOCUS_NAME, STRENGTH_XP, strengthDaysIn, strengthDone, strengthDoneDays, strengthFor } from '../domain/strength';
-import { CHALLENGE_MOVE_WEEKS, challengeWeekOf, isChallengeWeek, planVolume, upcomingChallenge, rebalancedDayKm, recentWeeksKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from '../domain/volume';
+import { upcomingChallenges, type UpcomingChallenge } from '../domain/challenge';
+import { CHALLENGE_MOVE_WEEKS, LONG_SHARE, challengeWeekOf, isChallengeWeek, planVolume, upcomingChallenge, rebalancedDayKm, recentWeeksKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from '../domain/volume';
 import { generateKeySession } from '../domain/sessions';
 import { withCoachFactor } from '../domain/coach';
 import { coachRestNotes, recoveryAfter } from '../domain/recovery';
@@ -99,6 +100,8 @@ export type Snapshot = {
     weeks: DateKey[];
     thisMonth: DateKey;
     byCycle: boolean;
+    /** The next challenges with their day and size (estimates beyond next week), to block the time. */
+    next: UpcomingChallenge[];
     /** The challenge you can move now: this week's, or the next one. */
     upcoming: { month: string; week: DateKey; done: boolean; moved: boolean; periodWeeks: DateKey[] };
   };
@@ -702,6 +705,18 @@ export async function refresh(
         .map((p) => p.week),
       thisMonth: challengeWeekOf(today.slice(0, 7), cycle, settings.challengeMoves),
       byCycle: !!cycle,
+      next: upcomingChallenges({
+        today,
+        thisMonday,
+        cycle,
+        moves: settings.challengeMoves,
+        plans: [plan, nextPlan]
+          .filter((p): p is WeekPlan => !!p?.volume)
+          .map((p) => ({ plan: p, challengeKm: splitOf(p).longKm })),
+        estimateKm: (plan.volume?.km ?? 0) * LONG_SHARE,
+        paceSPerM: walkingPace(activities) ?? DEFAULT_PACE_S_PER_M,
+        doneWeeks: [...new Set(history.filter((h) => h.meta?.challenge && h.done).map((h) => mondayOf(h.date)))],
+      }),
       upcoming: (() => {
         const u = upcomingChallenge(thisMonday, cycle, settings.challengeMoves);
         // Done: its long walk is behind you (a challenge goal completed that week).

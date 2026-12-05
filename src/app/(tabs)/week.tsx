@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { addDays, daysBetween } from '../../domain/dates';
-import { formatValue, goalEmoji, goalTitle } from '../../domain/format';
+import { formatMinutes, formatValue, goalEmoji, goalTitle } from '../../domain/format';
+import { addEventWithForm } from '../../services/calendar';
+import type { UpcomingChallenge } from '../../domain/challenge';
 import { freeDays, isMovable, sessionOn, type KeySession, type SessionKind, type WeekPlan } from '../../domain/plan';
 import type { DateKey, GoalEvent } from '../../domain/types';
 import { sourceFor } from '../../sources';
@@ -35,6 +37,7 @@ export default function WeekScreen() {
         <VolumeCard />
         <WeatherCard />
         <WeekList plan={snapshot.plan} />
+        <UpcomingChallenges />
 
         <CoachCard />
 
@@ -531,6 +534,57 @@ function WeatherCard() {
           </View>
         </View>
       ))}
+    </Card>
+  );
+}
+
+/** The next monthly challenges with day, km and time, to block the hours early. */
+function UpcomingChallenges() {
+  const { snapshot, settings } = useApp();
+  if (!snapshot || !settings || !snapshot.challenge.next.length) return null;
+  const block = async (c: UpcomingChallenge) => {
+    const t = snapshot.usualTime ?? { hour: 9, minute: 0 };
+    const start = new Date(`${c.day}T${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}:00`);
+    // Walking time plus half an hour for breaks.
+    const end = new Date(start.getTime() + (c.minutes + 30) * 60_000);
+    const r = await addEventWithForm(
+      {
+        title: `🏆 Challenge walk, ${c.km} km`,
+        start,
+        end,
+        notes: `Daily Spark monthly challenge: ${c.confirmed ? '' : 'about '}${c.km} km, about ${formatMinutes(c.minutes * 60)} walking at your pace, plus breaks.${c.confirmed ? '' : ' An estimate: the day and km are confirmed the Sunday before.'}`,
+      },
+      settings.workCalendars,
+    ).catch(() => 'error' as const);
+    if (r === 'no-access') Alert.alert('Calendar access is off', 'Allow Calendar for Daily Spark in Android settings to add the event.');
+    else if (r === 'no-calendar') Alert.alert('No calendar to add it to', 'Every calendar on this phone is read-only or one of your shift calendars.');
+    else if (r === 'error') Alert.alert('Couldn’t open your calendar', 'Try again, or add the event by hand.');
+  };
+  return (
+    <Card>
+      <Label>🏆 Upcoming challenges</Label>
+      {snapshot.challenge.next.map((c) => (
+        <View key={c.week} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.body}>
+              <Text style={{ fontWeight: '700' }}>
+                {new Date(c.day + 'T12:00:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
+              </Text>
+              {' · '}
+              {c.confirmed ? '' : '~'}
+              {c.km} km · ~{formatMinutes(c.minutes * 60)}
+            </Text>
+            <Text style={styles.hint}>{c.confirmed ? 'In the plan' : 'Estimate: confirmed the Sunday before'}</Text>
+          </View>
+          <Pressable onPress={() => void block(c)} hitSlop={8}>
+            <Text style={{ color: colors.accent, fontWeight: '700' }}>📅 Block it</Text>
+          </Pressable>
+        </View>
+      ))}
+      <Text style={styles.hint}>
+        Estimates use your usual long-walk day and this week’s level. Time is walking at your pace; the event adds half an
+        hour for breaks. Move a challenge from the challenge week (or ask the coach).
+      </Text>
     </Card>
   );
 }
