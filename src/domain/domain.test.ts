@@ -459,8 +459,9 @@ describe('raising the aim', () => {
 describe('dance and other workouts without distance', () => {
   it('count their time as walking km at your pace; strength and yoga do not', async () => {
     const { withMovementKm, walkEquivalentMeters, measure } = await import('./progress');
-    const w = (label: string, min: number) =>
-      ({ id: label, sport: 'other', label, start: 0, end: min * 60_000, durationS: min * 60, distanceM: null, hr: [], origin: 't' }) as const;
+    const w = (label: string, min: number): Activity => ({
+      id: label, sport: 'other', label, start: 0, end: min * 60_000, durationS: min * 60, distanceM: null, hr: [], origin: 't',
+    });
     const [dance, strength, yoga] = withMovementKm([w('dancing', 60), w('strength training', 40), w('yoga', 30)], 0.72);
     expect(walkEquivalentMeters(dance, 3)).toBe(5000); // 60 min at 12 min/km
     expect(walkEquivalentMeters(strength, 3)).toBe(0);
