@@ -31,6 +31,8 @@ export type KeySessionInput = {
   /** Why this week has the km it has (shown with the goal). */
   weekNotes?: string[];
   readiness?: Readiness;
+  /** This month's challenge (the big long walk): marked, worth more XP. */
+  challenge?: boolean;
 };
 
 const LABEL: Record<SessionKind, string> = {
@@ -43,7 +45,8 @@ const LABEL: Record<SessionKind, string> = {
 /** A key session's target: its share of the week's km; the brisk walk also gets a pace. */
 export function generateKeySession(input: KeySessionInput): DailyGoal {
   const { date, kind, settings, activities, history, targetKm, ascentM, light, weekNotes = [], readiness } = input;
-  const notes: string[] = [`${LABEL[kind]}: ${formatKm(targetKm * 1000)} of the week’s plan.`, ...weekNotes];
+  const label = input.challenge ? '🏆 This month’s challenge walk' : LABEL[kind];
+  const notes: string[] = [`${label}: ${formatKm(targetKm * 1000)} of the week’s plan.`, ...weekNotes];
   let factor = 1;
   let pace: number | undefined;
   let spec: GoalSpec;
@@ -108,6 +111,7 @@ export function generateKeySession(input: KeySessionInput): DailyGoal {
       notes,
       readiness: readiness?.level ?? 'unknown',
       ...(pace != null ? { pace: roundTo(pace, 5) } : {}),
+      ...(input.challenge ? { challenge: true } : {}),
     },
   };
 }

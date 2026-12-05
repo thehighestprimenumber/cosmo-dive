@@ -1,6 +1,6 @@
 import { addDays, daysBetween, mondayOf, toDateKey } from './dates';
 import { HARD_RPE } from './effort';
-import { walkEquivalentMeters } from './progress';
+import { outings, walkEquivalentMeters } from './progress';
 import type { Activity, DateKey, GoalEvent, Settings } from './types';
 
 /**
@@ -10,6 +10,12 @@ import type { Activity, DateKey, GoalEvent, Settings } from './types';
  */
 
 export const LONG_SHARE = 0.3;
+/** Weekly long walk: 10% over your usual longest walk (up to the 30% share)… */
+export const LONG_STEP = 1.1;
+/** …and never under 15% of the week. The full 30% share is the monthly challenge. */
+export const LONG_MIN_SHARE = 0.15;
+/** Weeks looked at for your usual longest walk. */
+const LONG_LOOKBACK_WEEKS = 6;
 export const BRISK_SHARE = 0.15;
 /** A long walk of X km fits a week of about X / 0.33 km. */
 export const EVENT_LONG_SHARE = 0.33;
@@ -214,6 +220,36 @@ export function planVolume({ monday, settings, startKm, prev, periodWeek, lastWe
 }
 
 /**
+ * Your usual longest walk (one outing, km): the median of each recent week's
+ * longest, over the 6 weeks before `monday`. Null with fewer than 2 such weeks.
+ */
+export function usualLongKm(activities: Activity[], monday: DateKey): number | null {
+  const from = addDays(monday, -7 * LONG_LOOKBACK_WEEKS);
+  const best = new Map<DateKey, number>();
+  for (const o of outings(activities)) {
+    const d = toDateKey(o.start);
+    if (d < from || d >= monday || o.distanceM < 1000) continue;
+    const w = mondayOf(d);
+    best.set(w, Math.max(best.get(w) ?? 0, o.distanceM / 1000));
+  }
+  const xs = [...best.values()].sort((a, b) => a - b);
+  if (xs.length < 2) return null;
+  const mid = Math.floor(xs.length / 2);
+  return xs.length % 2 ? xs[mid] : (xs[mid - 1] + xs[mid]) / 2;
+}
+
+/**
+ * The monthly challenge: the week with the month's last Sunday gets the big
+ * long walk (the full 30% share). Not on light, pre-event, event or
+ * back-to-back weeks (those have their own long walks).
+ */
+export function isChallengeWeek(monday: DateKey, volume?: WeekVolume | null): boolean {
+  if (volume && (volume.light || volume.preEvent || volume.eventWeek || volume.backToBack)) return false;
+  const sunday = addDays(monday, 6);
+  return addDays(sunday, 7).slice(0, 7) !== sunday.slice(0, 7);
+}
+
+/**
  * How the week's km is shared: long walk 30%, brisk walk 15%, the second
  * day of a back-to-back pair 20%, trek days their own distance, and the rest
  * across your other training days.
@@ -223,9 +259,15 @@ export function weekSplit(
   restDaysPerWeek: number,
   sessions: { long: boolean; brisk: boolean; backToBack: boolean; trekDays: number },
   event?: GoalEvent | null,
+  /** Weekly long walks follow your usual longest walk; the challenge week gets the full share. */
+  long?: { usualKm: number | null; challenge: boolean },
 ): { longKm: number; briskKm: number; b2bKm: number; trekKm: number; regularDayKm: number; regularDays: number } {
   const trekKm = sessions.trekDays && event ? event.km : 0;
-  const longKm = sessions.long ? (volume.eventWeek && event ? event.km : volume.km * LONG_SHARE) : 0;
+  let longKm = sessions.long ? (volume.eventWeek && event ? event.km : volume.km * LONG_SHARE) : 0;
+  const capped = long && !long.challenge && long.usualKm != null && !volume.eventWeek && !volume.backToBack && !volume.preEvent;
+  if (sessions.long && capped) {
+    longKm = Math.min(longKm, Math.max(long.usualKm! * LONG_STEP, volume.km * LONG_MIN_SHARE));
+  }
   const briskKm = sessions.brisk ? volume.km * BRISK_SHARE : 0;
   const b2bKm = sessions.backToBack ? volume.km * B2B_SHARE : 0;
   const keyDays = (sessions.long ? 1 : 0) + (sessions.brisk ? 1 : 0) + (sessions.backToBack ? 1 : 0) + sessions.trekDays;

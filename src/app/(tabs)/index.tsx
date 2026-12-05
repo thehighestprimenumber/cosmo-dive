@@ -148,7 +148,13 @@ export default function TodayScreen() {
         )}
         {goal && progress && (
           <Card style={done ? { borderColor: colors.done } : undefined}>
-            <Text style={styles.label}>{snapshot.todayRecovery ? '🛌 Recovery day' : snapshot.todayBoss ? '⚔️ Boss day' : 'Today’s goal'}</Text>
+            <Text style={styles.label}>{snapshot.todayRecovery
+                ? '🛌 Recovery day'
+                : snapshot.todayBoss
+                  ? '⚔️ Boss day'
+                  : snapshot.todayChallenge
+                    ? '🏆 Monthly challenge'
+                    : 'Today’s goal'}</Text>
             <Text style={styles.h2}>
               {goalEmoji(goal)} {goalTitle(goal, settings)}
             </Text>

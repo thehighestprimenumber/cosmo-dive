@@ -39,7 +39,7 @@ import type { WeatherSource } from './weather';
 import { weatherSuggestions, type DayForecast, type WeatherSuggestion } from '../domain/weather';
 import { hardestIn, sessionToRate } from '../domain/effort';
 import { type StrengthTarget, bigDay, FOCUS_NAME, STRENGTH_XP, strengthDaysIn, strengthDone, strengthDoneDays, strengthFor } from '../domain/strength';
-import { planVolume, rebalancedDayKm, recentWeeksKm, typicalWeekKm, weekKm, weekSplit, type WeekVolume } from '../domain/volume';
+import { isChallengeWeek, planVolume, rebalancedDayKm, recentWeeksKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from '../domain/volume';
 import { generateKeySession } from '../domain/sessions';
 import { withCoachFactor } from '../domain/coach';
 import { coachRestNotes, recoveryAfter } from '../domain/recovery';
@@ -91,6 +91,8 @@ export type Snapshot = {
   /** When you usually start moving, learned from the last 4 weeks. */
   usualTime: TimeOfDay | null;
   todayBoss: boolean;
+  /** Today is this month's challenge walk. */
+  todayChallenge: boolean;
   /** Today is a recovery day after a very big day. */
   todayRecovery: boolean;
   /** Your 1–10 ratings of key sessions, last week and this week. */
@@ -403,7 +405,22 @@ export async function refresh(
         trekDays: live.filter((x) => x.kind === 'trek_day').length,
       },
       settings.event,
+      { usualKm: usualLongKm(activities, p.week), challenge: isChallengeWeek(p.week, p.volume) },
     );
+  };
+  /** The long walk's story: weekly (a step over your usual) or this month's challenge. */
+  const longNotes = (p: WeekPlan, kind: string): { challenge: boolean; notes: string[] } => {
+    if (kind !== 'long_walk') return { challenge: false, notes: [] };
+    if (isChallengeWeek(p.week, p.volume)) {
+      return { challenge: true, notes: ['🏆 Monthly challenge: the month’s big walk (the full 30% of the week). Worth 30 XP.'] };
+    }
+    const usual = usualLongKm(activities, p.week);
+    return {
+      challenge: false,
+      notes: usual
+        ? [`A step over your usual longest walk (${Math.round(usual * 10) / 10} km). The big one is the monthly challenge, the month’s last week.`]
+        : [],
+    };
   };
   // Climb targets only when your watch's walks come with elevation (otherwise they couldn't be met).
   const elevationKnown = hasElevationData(activities);
@@ -480,7 +497,8 @@ export async function refresh(
             targetKm: keyKm(key, split),
             ascentM: keyClimb(key, keyKm(key, split)),
             light: !!volume.light,
-            weekNotes: volume.notes,
+            weekNotes: [...longNotes(dayPlan, key.kind).notes, ...volume.notes],
+            challenge: longNotes(dayPlan, key.kind).challenge,
           });
         } else {
           // Mid-week rebalancing: what's left of the week over the days left.
@@ -649,6 +667,7 @@ export async function refresh(
       newlyUnlocked,
     },
     todayBoss: !!goals.get(today)?.meta?.boss,
+    todayChallenge: !!goals.get(today)?.meta?.challenge,
     todayRecovery: !!goals.get(today)?.meta?.recovery,
     feelings: Object.fromEntries([...feelings].filter(([d]) => d >= addDays(thisMonday, -7))),
     toRate: sessionToRate([plan, await loadWeekPlan(db, addDays(thisMonday, -7))], today, doneOn, feelings),
@@ -733,6 +752,7 @@ export async function refresh(
             history,
             targetKm: keyKm(x, splitOf(x.day >= nextMonday && nextPlan ? nextPlan : plan)),
             ascentM: keyClimb(x, keyKm(x, splitOf(x.day >= nextMonday && nextPlan ? nextPlan : plan))),
+            challenge: longNotes(x.day >= nextMonday && nextPlan ? nextPlan : plan, x.kind).challenge,
           }).goal,
         ]),
     ),

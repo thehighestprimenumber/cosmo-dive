@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cycleInfo, isPeriodWeek, lightWeekOf, nextPeriod } from './cycle';
 import { addDays, startOfDay } from './dates';
 import type { Activity } from './types';
-import { destinationKm, planVolume, rebalancedDayKm, typicalWeekKm, weekKm, weekSplit, type WeekVolume } from './volume';
+import { destinationKm, isChallengeWeek, planVolume, rebalancedDayKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from './volume';
 
 const MON = '2026-11-23';
 const base = { dailyTargetKm: null, event: null, startDate: '2026-11-02' };
@@ -130,6 +130,32 @@ describe('weekly volume', () => {
       b2bKm: 6,
       regularDayKm: 5.3, // (30 − 19.5) / 2
     });
+  });
+
+  it('weekly long walk: 10% over your usual longest walk; the full 30% only in the monthly challenge week', () => {
+    const v = { km: 40, eventWeek: false } as WeekVolume;
+    const s = { long: true, brisk: true, backToBack: false, trekDays: 0 };
+    expect(weekSplit(v, 2, s).longKm).toBe(12); // no history: 30%
+    expect(weekSplit(v, 2, s, null, { usualKm: 7, challenge: false }).longKm).toBe(7.7);
+    expect(weekSplit(v, 2, s, null, { usualKm: 2, challenge: false }).longKm).toBe(6); // never under 15% of the week
+    expect(weekSplit(v, 2, s, null, { usualKm: 20, challenge: false }).longKm).toBe(12); // never over 30%
+    expect(weekSplit(v, 2, s, null, { usualKm: 7, challenge: true }).longKm).toBe(12);
+    // The shorter long walk's km go to the other days.
+    expect(weekSplit(v, 2, s, null, { usualKm: 7, challenge: false }).regularDayKm).toBeGreaterThan(weekSplit(v, 2, s).regularDayKm);
+  });
+
+  it('the challenge is the week of the month’s last Sunday, not on light weeks', () => {
+    expect(isChallengeWeek('2026-12-21')).toBe(true); // Sunday 27 Dec
+    expect(isChallengeWeek('2026-12-28')).toBe(false); // Sunday 3 Jan: January's first week
+    expect(isChallengeWeek('2026-11-30')).toBe(false);
+    expect(isChallengeWeek('2026-11-23')).toBe(true); // Sunday 29 Nov
+    expect(isChallengeWeek('2026-12-21', { light: 'period' } as WeekVolume)).toBe(false);
+  });
+
+  it('your usual longest walk: the median of recent weeks’ longest outing', () => {
+    const acts = [walk('2026-11-03', 6), walk('2026-11-04', 3), walk('2026-11-10', 8), walk('2026-11-18', 7), walk('2026-11-25', 30)];
+    expect(usualLongKm(acts, MON)).toBe(7); // weeks of 3 Nov, 10 Nov, 16 Nov: 6, 8, 7 (25 Nov is after)
+    expect(usualLongKm([walk('2026-11-18', 7)], MON)).toBeNull();
   });
 
   it('rebalances the remaining days, within 70–130% of the plan', () => {

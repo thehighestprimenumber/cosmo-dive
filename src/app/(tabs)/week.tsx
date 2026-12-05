@@ -11,6 +11,7 @@ import { useApp } from '../../state/AppState';
 import { Button, Card, Field, Label, ProgressBar, styles } from '../../ui/components';
 import { CoachCard } from '../../ui/CoachCard';
 import { weatherEmoji } from '../../domain/weather';
+import { isChallengeWeek } from '../../domain/volume';
 import { colors, STATUS_COLOR } from '../../ui/theme';
 
 const SESSION_LABEL: Record<SessionKind, string> = {
@@ -132,6 +133,7 @@ function WeekList({ plan }: { plan: WeekPlan }) {
   const todayDone = !!snapshot.todayProgress?.done;
   const days = Array.from({ length: 7 }, (_, i) => addDays(plan.week, i));
   const dropped = plan.sessions.filter((s) => s.dropped);
+  const challenge = isChallengeWeek(plan.week, plan.volume);
   const trekIndex = (s: KeySession) => plan.sessions.filter((x) => x.kind === 'trek_day').indexOf(s) + 1;
 
   return (
@@ -158,7 +160,7 @@ function WeekList({ plan }: { plan: WeekPlan }) {
               <View style={{ flex: 1 }}>
                 {session ? (
                   <Text style={styles.body}>
-                    {SESSION_LABEL[session.kind]}
+                    {session.kind === 'long_walk' && challenge ? '🏆 Monthly challenge walk' : SESSION_LABEL[session.kind]}
                     {session.kind === 'trek_day' ? ` ${trekIndex(session)}` : ''}
                     {goal && 'meters' in goal ? ` · ${isFuture ? 'about ' : ''}${formatValue(goal, goal.meters)}` : ''}
                     {goal && goal.kind === 'long_walk' && goal.ascentM ? `, ⛰️ ${goal.ascentM} m` : ''}

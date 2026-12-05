@@ -34,7 +34,7 @@ export function totalXp(days: DayResult[], statuses: Map<DateKey, DayStatus>, re
   for (const d of sorted) {
     const st = statuses.get(d.date);
     if (st === 'done') {
-      xp += (d.meta?.boss ? XP.boss : XP.goal) + Math.min(run, XP.streakBonusCap);
+      xp += (d.meta?.boss || d.meta?.challenge ? XP.boss : XP.goal) + Math.min(run, XP.streakBonusCap);
       run++;
       const w = mondayOf(d.date);
       doneByWeek.set(w, (doneByWeek.get(w) ?? 0) + 1);
