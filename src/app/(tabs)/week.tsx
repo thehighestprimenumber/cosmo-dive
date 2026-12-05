@@ -11,7 +11,6 @@ import { useApp } from '../../state/AppState';
 import { Button, Card, Field, Label, ProgressBar, styles } from '../../ui/components';
 import { CoachCard } from '../../ui/CoachCard';
 import { weatherEmoji } from '../../domain/weather';
-import { isChallengeWeek } from '../../domain/volume';
 import { colors, STATUS_COLOR } from '../../ui/theme';
 
 const SESSION_LABEL: Record<SessionKind, string> = {
@@ -133,11 +132,21 @@ function WeekList({ plan }: { plan: WeekPlan }) {
   const todayDone = !!snapshot.todayProgress?.done;
   const days = Array.from({ length: 7 }, (_, i) => addDays(plan.week, i));
   const dropped = plan.sessions.filter((s) => s.dropped);
-  const challenge = isChallengeWeek(plan.week, plan.volume);
+  const challenge = snapshot.challenge.weeks.includes(plan.week);
   const trekIndex = (s: KeySession) => plan.sessions.filter((x) => x.kind === 'trek_day').indexOf(s) + 1;
 
+  const { thisMonth, byCycle } = snapshot.challenge;
+  const isThisWeek = plan.week <= today && addDays(plan.week, 6) >= today;
+  const challengeNote = !isThisWeek
+    ? ''
+    : challenge
+      ? `🏆 This week has the month’s challenge walk${byCycle ? ' (your high-energy week)' : ''}.`
+      : thisMonth > plan.week
+        ? `🏆 This month’s challenge: the week of ${dayName(thisMonth)}${byCycle ? ', your high-energy week' : ''}.`
+        : '';
   return (
     <Card>
+      {challengeNote ? <Text style={[styles.hint, { marginBottom: 6 }]}>{challengeNote}</Text> : null}
       {days.map((d) => {
         const session = sessionOn(plan, d);
         const view = snapshot.days.get(d);

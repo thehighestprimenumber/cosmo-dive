@@ -122,6 +122,22 @@ export function nextPeriod(info: CycleInfo | null, today: DateKey): Period | nul
   return info?.periods.find((p) => p.end >= today) ?? null;
 }
 
+/**
+ * The high-energy days of your cycle: the follicular phase, from the day after
+ * your period until the estimated ovulation (cycle length − 14). Null when the
+ * day isn't in a known or predicted cycle.
+ */
+export function isHighEnergyDay(date: DateKey, info: CycleInfo | null): boolean | null {
+  if (!info) return null;
+  const last = [...info.periods].reverse().find((p) => p.start <= date);
+  if (!last) return null;
+  const day = daysBetween(last.start, date) + 1; // cycle day, 1 = first day of the period
+  if (day > info.cycleDays + 7) return null; // too far from any known period
+  const from = info.periodDays + 1;
+  const to = Math.max(from + 3, info.cycleDays - 14);
+  return day >= from && day <= to;
+}
+
 function median(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);

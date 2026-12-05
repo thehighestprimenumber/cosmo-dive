@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { cycleInfo, isPeriodWeek, lightWeekOf, nextPeriod } from './cycle';
+import { cycleInfo, isHighEnergyDay, isPeriodWeek, lightWeekOf, nextPeriod } from './cycle';
 import { addDays, startOfDay } from './dates';
 import type { Activity } from './types';
-import { destinationKm, isChallengeWeek, planVolume, rebalancedDayKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from './volume';
+import { challengeWeekOf, destinationKm, isChallengeWeek, planVolume, rebalancedDayKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from './volume';
 
 const MON = '2026-11-23';
 const base = { dailyTargetKm: null, event: null, startDate: '2026-11-02' };
@@ -150,6 +150,22 @@ describe('weekly volume', () => {
     expect(isChallengeWeek('2026-11-30')).toBe(false);
     expect(isChallengeWeek('2026-11-23')).toBe(true); // Sunday 29 Nov
     expect(isChallengeWeek('2026-12-21', { light: 'period' } as WeekVolume)).toBe(false);
+  });
+
+  it('with your cycle: never the period week, the week with the most high-energy days', () => {
+    // 28-day cycle, 5-day periods; one starts Mon 30 Nov → high energy (days 6–14) = 5–13 Dec.
+    const cycle = cycleInfo([], ['2026-10-05', '2026-11-02', '2026-11-30'], 28);
+    expect(isHighEnergyDay('2026-12-04', cycle)).toBe(false); // day 5: still the period
+    expect(isHighEnergyDay('2026-12-07', cycle)).toBe(true); // day 8
+    expect(isHighEnergyDay('2026-12-20', cycle)).toBe(false); // day 21: luteal
+    expect(challengeWeekOf('2026-12', cycle)).toBe('2026-12-07'); // 7–13 Dec, not the month's last week
+    expect(isChallengeWeek('2026-12-21', null, cycle)).toBe(false);
+    // Next period from 28 Dec (week of 28 Dec counts for January): January's challenge is 4–10 Jan.
+    expect(challengeWeekOf('2027-01', cycle)).toBe('2027-01-04');
+    // The period on the month's last week → never that one, even without the energy rule.
+    const late = cycleInfo([], ['2026-10-19', '2026-11-16', '2026-12-14'], 28);
+    expect(isPeriodWeek('2026-12-14', late)).toBe(true);
+    expect(challengeWeekOf('2026-12', late)).not.toBe('2026-12-14');
   });
 
   it('your usual longest walk: the median of recent weeks’ longest outing', () => {

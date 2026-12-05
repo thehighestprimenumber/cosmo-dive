@@ -1,6 +1,7 @@
 import { addDays, daysBetween, mondayOf, toDateKey } from './dates';
 import { HARD_RPE } from './effort';
 import { outings, walkEquivalentMeters } from './progress';
+import { isHighEnergyDay, isPeriodWeek, type CycleInfo } from './cycle';
 import type { Activity, DateKey, GoalEvent, Settings } from './types';
 
 /**
@@ -239,14 +240,27 @@ export function usualLongKm(activities: Activity[], monday: DateKey): number | n
 }
 
 /**
- * The monthly challenge: the week with the month's last Sunday gets the big
- * long walk (the full 30% share). Not on light, pre-event, event or
- * back-to-back weeks (those have their own long walks).
+ * The month's challenge week (its Monday). Candidates: the weeks whose Sunday
+ * falls in that month. Never your period week; with your cycle known, the week
+ * with the most high-energy (follicular) days; otherwise the month's last week.
  */
-export function isChallengeWeek(monday: DateKey, volume?: WeekVolume | null): boolean {
+export function challengeWeekOf(month: string, cycle: CycleInfo | null): DateKey {
+  const weeks: DateKey[] = [];
+  for (let d = `${month}-01`; d.slice(0, 7) === month; d = addDays(d, 1)) {
+    if (daysBetween(mondayOf(d), d) === 6) weeks.push(mondayOf(d));
+  }
+  const ok = weeks.filter((w) => !isPeriodWeek(w, cycle));
+  const pool = ok.length ? ok : weeks;
+  const energy = (w: DateKey) =>
+    Array.from({ length: 7 }, (_, i) => isHighEnergyDay(addDays(w, i), cycle)).filter((x) => x === true).length;
+  // Most high-energy days; ties (or no cycle data) → the later week.
+  return [...pool].sort((x, y) => energy(y) - energy(x) || (x < y ? 1 : -1))[0];
+}
+
+/** Whether the week starting `monday` has the month's challenge (and isn't a light, pre-event, event or back-to-back week). */
+export function isChallengeWeek(monday: DateKey, volume?: WeekVolume | null, cycle: CycleInfo | null = null): boolean {
   if (volume && (volume.light || volume.preEvent || volume.eventWeek || volume.backToBack)) return false;
-  const sunday = addDays(monday, 6);
-  return addDays(sunday, 7).slice(0, 7) !== sunday.slice(0, 7);
+  return challengeWeekOf(addDays(monday, 6).slice(0, 7), cycle) === monday;
 }
 
 /**

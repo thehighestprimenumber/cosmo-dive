@@ -39,7 +39,7 @@ import type { WeatherSource } from './weather';
 import { weatherSuggestions, type DayForecast, type WeatherSuggestion } from '../domain/weather';
 import { hardestIn, sessionToRate } from '../domain/effort';
 import { type StrengthTarget, bigDay, FOCUS_NAME, STRENGTH_XP, strengthDaysIn, strengthDone, strengthDoneDays, strengthFor } from '../domain/strength';
-import { isChallengeWeek, planVolume, rebalancedDayKm, recentWeeksKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from '../domain/volume';
+import { challengeWeekOf, isChallengeWeek, planVolume, rebalancedDayKm, recentWeeksKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from '../domain/volume';
 import { generateKeySession } from '../domain/sessions';
 import { withCoachFactor } from '../domain/coach';
 import { coachRestNotes, recoveryAfter } from '../domain/recovery';
@@ -93,6 +93,8 @@ export type Snapshot = {
   todayBoss: boolean;
   /** Today is this month's challenge walk. */
   todayChallenge: boolean;
+  /** Monthly challenge: the challenge weeks among this and next week's plans, and this month's (its Monday). */
+  challenge: { weeks: DateKey[]; thisMonth: DateKey; byCycle: boolean };
   /** Today is a recovery day after a very big day. */
   todayRecovery: boolean;
   /** Your 1–10 ratings of key sessions, last week and this week. */
@@ -405,14 +407,19 @@ export async function refresh(
         trekDays: live.filter((x) => x.kind === 'trek_day').length,
       },
       settings.event,
-      { usualKm: usualLongKm(activities, p.week), challenge: isChallengeWeek(p.week, p.volume) },
+      { usualKm: usualLongKm(activities, p.week), challenge: isChallengeWeek(p.week, p.volume, cycle) },
     );
   };
   /** The long walk's story: weekly (a step over your usual) or this month's challenge. */
   const longNotes = (p: WeekPlan, kind: string): { challenge: boolean; notes: string[] } => {
     if (kind !== 'long_walk') return { challenge: false, notes: [] };
-    if (isChallengeWeek(p.week, p.volume)) {
-      return { challenge: true, notes: ['🏆 Monthly challenge: the month’s big walk (the full 30% of the week). Worth 30 XP.'] };
+    if (isChallengeWeek(p.week, p.volume, cycle)) {
+      return {
+        challenge: true,
+        notes: [
+          `🏆 Monthly challenge: the month’s big walk (the full 30% of the week). Worth 30 XP.${cycle ? ' Placed in the high-energy part of your cycle.' : ''}`,
+        ],
+      };
     }
     const usual = usualLongKm(activities, p.week);
     return {
@@ -668,6 +675,13 @@ export async function refresh(
     },
     todayBoss: !!goals.get(today)?.meta?.boss,
     todayChallenge: !!goals.get(today)?.meta?.challenge,
+    challenge: {
+      weeks: [plan, nextPlan]
+        .filter((p): p is WeekPlan => !!p && isChallengeWeek(p.week, p.volume, cycle))
+        .map((p) => p.week),
+      thisMonth: challengeWeekOf(today.slice(0, 7), cycle),
+      byCycle: !!cycle,
+    },
     todayRecovery: !!goals.get(today)?.meta?.recovery,
     feelings: Object.fromEntries([...feelings].filter(([d]) => d >= addDays(thisMonday, -7))),
     toRate: sessionToRate([plan, await loadWeekPlan(db, addDays(thisMonday, -7))], today, doneOn, feelings),

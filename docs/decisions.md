@@ -9,9 +9,10 @@ The owner found a 12 km long walk every week far too much (30% of a ~40 km week)
 | Topic | Decision | Why / how to change |
 |---|---|---|
 | Weekly long walk | 10% over your usual longest walk (median of each of the last 6 weeks' longest outing, 2+ weeks needed), never over 30% nor under 15% of the week. The km it doesn't take go to the other days (the week's total doesn't change) | `LONG_STEP`, `LONG_MIN_SHARE`, `usualLongKm` in `src/domain/volume.ts`. It grows as your long walks do |
-| Monthly challenge | The week with the month's last Sunday: the long walk gets the full 30% share, marked 🏆 ("Monthly challenge" on Today, "🏆 Monthly challenge walk" in Week, 🏆 in Calendar), worth 30 XP like a boss day | `isChallengeWeek`. None on light, pre-event, event or back-to-back weeks (those keep their own long walks) |
+| Monthly challenge | One week a month (weeks count for the month of their Sunday): never your period week; with your cycle known, the week with the most high-energy days (follicular phase: the day after your period until the estimated ovulation, cycle length − 14); without cycle data, the month's last week. The owner asked for it to avoid her period and fall on her best week. The long walk gets the full 30% share, marked 🏆 ("Monthly challenge" on Today, "🏆 Monthly challenge walk" in Week, 🏆 in Calendar), worth 30 XP like a boss day | `isChallengeWeek`. None on light, pre-event, event or back-to-back weeks (those keep their own long walks) |
 | Trek | Back-to-back, pre-event and event weeks are unchanged: they're the real preparation | |
 | Today | `PLAN_VERSION` 15: a long walk not done yet is redone with the new size | |
+| Week tab | Says which week has this month's challenge ("your high-energy week" when placed by the cycle) | `challengeWeekOf`, `isHighEnergyDay` |
 
 ## 2026-12-02: Zone 2 goals follow your real Zone 2 time
 
