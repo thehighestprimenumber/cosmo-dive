@@ -2,6 +2,16 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-08: the coach can undo today's cut, and says when a proposal was turned down
+
+The coach said "acá va la propuesta" three times but nothing arrived: it proposed today's goal at full size (undoing its earlier 30% cut), the rules saw "same type, not lighter" and dropped it silently.
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Back to full size | `today_kind` with factor 1 is valid when the coach cut today earlier: "Today's goal: back to full size". Proposing the size today already has is turned down | `checkChatAction`, `todayFactor` in the check context |
+| Turned-down proposals | Shown under the coach's message ("⚠️ the coach proposed …, but the app can't do it: why") and read back to the coach, so it explains instead of promising again | `dropped` on the message, `historyText` |
+| Promised but not attached | Answers without proposals read back as "[No proposal attached]"; the prompt says to only say it's attached when it is | `historyText`, SYSTEM prompt |
+
 ## 2026-12-05: see the challenges ahead and block them in your calendar
 
 The owner needs to block several hours for each challenge walk, so the next ones are shown well in advance.

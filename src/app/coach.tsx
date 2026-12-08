@@ -147,6 +147,11 @@ export default function CoachScreen() {
                     <Text style={[styles.body, { color: colors.accent, fontWeight: '700' }]}>↻ Try again</Text>
                   </Pressable>
                 )}
+                {m.dropped?.map((d, i) => (
+                  <Text key={i} style={[styles.hint, { marginTop: 6 }]}>
+                    ⚠️ The coach proposed “{d.what}”, but the app can’t do it: {d.why}.
+                  </Text>
+                ))}
                 {m.proposals.map((p) => (
                   <ProposalView
                     key={p.id}

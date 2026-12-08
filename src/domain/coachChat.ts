@@ -50,6 +50,8 @@ export type ChatMessage =
       checkin?: boolean;
       /** Congratulations the coach sent when today's goal was completed. */
       congrats?: boolean;
+      /** Proposals the coach sent that the app's rules turned down, with why (shown, and read back to the coach). */
+      dropped?: { what: string; why: string }[];
     };
 
 /** Messages sent back to the model (older ones are kept on the phone but not sent). */
@@ -193,6 +195,8 @@ export type ChatCheckContext = {
   periodStarts?: DateKey[];
   /** The challenge that can be moved now (its month and week), and the period weeks ahead (never a challenge). */
   challenge?: { month: string; week: DateKey; periodWeeks: DateKey[]; done: boolean };
+  /** Today's size the coach already agreed (coachToday.factor), if any. */
+  todayFactor?: number;
 };
 
 export type ChatChecked = { ok: true; action: ChatAction; change: string; adjusted?: string } | { ok: false; why: string };
@@ -235,9 +239,16 @@ export function checkChatAction(a: ChatAction, c: ChatCheckContext): ChatChecked
       if (a.kind == null && isKey) return { ok: false, why: 'pick a goal type to replace a key session' };
       const factor = a.factor != null && Number.isFinite(a.factor) ? Math.min(1, Math.max(MIN_TODAY_FACTOR, a.factor)) : null;
       const lighter = factor != null && factor < 0.97;
-      if (!lighter && (a.kind == null || (c.todayGoal?.kind === a.kind && !c.todayRecovery))) {
-        return { ok: false, why: 'nothing changes' };
+      const sameKind = a.kind == null || (c.todayGoal?.kind === a.kind && !c.todayRecovery);
+      // Undo an earlier cut: back to today's full share (same type).
+      const cut = c.todayFactor != null && c.todayFactor < 0.97;
+      if (!lighter && sameKind && cut && factor != null) {
+        return { ok: true, action: { type: 'today_kind', date: a.date, kind: a.kind, factor: 1 }, change: 'Today’s goal: back to full size' };
       }
+      if (lighter && sameKind && c.todayFactor != null && Math.abs(c.todayFactor - factor!) < 0.03) {
+        return { ok: false, why: 'today is already that size' };
+      }
+      if (!lighter && sameKind) return { ok: false, why: 'nothing changes' };
       const parts = [
         ...(a.kind ? [KIND_LABEL[a.kind]] : []),
         ...(lighter ? [`${Math.round((1 - factor!) * 100)}% lighter`] : []),
@@ -335,6 +346,7 @@ export function chatReplyFrom(raw: unknown, c: ChatCheckContext, id: string, at:
   const text = typeof r.reply === 'string' ? r.reply.trim() : '';
   if (!text) throw new Error('The coach sent an empty answer.');
   const proposals: ChatProposal[] = [];
+  const dropped: { what: string; why: string }[] = [];
   for (const p of (Array.isArray(r.proposals) ? r.proposals : []) as Raw[]) {
     if (proposals.length >= MAX_CHAT_PROPOSALS) break;
     const reason = str(p.reason)?.trim();
@@ -368,7 +380,10 @@ export function chatReplyFrom(raw: unknown, c: ChatCheckContext, id: string, at:
     );
     if (clash) continue;
     const checked = checkChatAction(action, c);
-    if (!checked.ok) continue;
+    if (!checked.ok) {
+      dropped.push({ what: describeRaw(p), why: checked.why });
+      continue;
+    }
     proposals.push({
       id: `${id}-p${proposals.length + 1}`,
       action: checked.action,
@@ -378,7 +393,25 @@ export function chatReplyFrom(raw: unknown, c: ChatCheckContext, id: string, at:
       ...(checked.adjusted ? { adjusted: checked.adjusted } : {}),
     });
   }
-  return { id, role: 'assistant', text, proposals, at };
+  return { id, role: 'assistant', text, proposals, at, ...(dropped.length ? { dropped } : {}) };
+}
+
+function describeRaw(p: Raw): string {
+  switch (p.type) {
+    case 'rest_today': return 'rest today';
+    case 'today_kind': {
+      const k = str(p.kind) as RegularKind | null;
+      const f = typeof p.factor === 'number' ? p.factor : null;
+      return ['today’s goal', k && KIND_LABEL[k] ? KIND_LABEL[k] : null, f != null ? (f >= 0.97 ? 'full size' : `${Math.round((1 - f) * 100)}% lighter`) : null]
+        .filter(Boolean)
+        .join(', ');
+    }
+    case 'move_session': return `move ${str(p.session_id) ?? 'a session'} to ${str(p.to) ?? '?'}`;
+    case 'scale_week': return `week of ${str(p.week) ?? '?'} × ${typeof p.factor === 'number' ? p.factor : '?'}`;
+    case 'move_challenge': return `move the challenge to ${str(p.to) ?? '?'}`;
+    case 'period_started': return 'period started';
+    default: return String(p.type ?? 'a change');
+  }
 }
 
 /** How a past message reads back to the model (with what happened to its proposals). */
@@ -389,7 +422,10 @@ export function historyText(m: ChatMessage): string {
     : m.congrats
       ? `[Congratulations you sent when the goal was done] ${m.text}`
       : m.text;
-  if (!m.proposals.length) return text;
+  const turnedDown = m.dropped?.length
+    ? `\n[Turned down by the app, not shown to the walker as a proposal: ${m.dropped.map((d) => `${d.what} (${d.why})`).join('; ')}]`
+    : '';
+  if (!m.proposals.length) return m.checkin || m.congrats || m.error ? text + turnedDown : `${text}\n[No proposal attached]${turnedDown}`;
   const what = m.proposals.map((p) => `${p.change} (${p.status === 'pending' ? 'not decided' : p.status})`).join('; ');
-  return `${text}\n[Proposed: ${what}]`;
+  return `${text}\n[Proposed: ${what}]${turnedDown}`;
 }

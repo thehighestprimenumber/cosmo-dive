@@ -65,6 +65,26 @@ describe('chat proposals', () => {
     expect(checkChatAction({ type: 'today_kind', date: WED, kind: null }, ctx).ok).toBe(false);
   });
 
+  it('undoes an earlier cut today (back to full size), and says why a proposal was turned down', () => {
+    const cut = { ...ctx, todayGoal: { kind: 'duration' as const, seconds: 1620 }, todayFactor: 0.7 };
+    expect(checkChatAction({ type: 'today_kind', date: WED, kind: 'duration', factor: 1 }, cut)).toMatchObject({
+      ok: true,
+      change: 'Today’s goal: back to full size',
+      action: { factor: 1 },
+    });
+    expect(checkChatAction({ type: 'today_kind', date: WED, kind: null, factor: 0.7 }, cut).ok).toBe(false); // already
+    expect(checkChatAction({ type: 'today_kind', date: WED, kind: null, factor: 1 }, ctx).ok).toBe(false); // no cut to undo
+    const m = chatReplyFrom(
+      { reply: 'Acá va.', proposals: [{ type: 'today_kind', week: null, session_id: null, to: null, factor: 1, kind: 'distance', reason: 'x' }] },
+      ctx,
+      'a3',
+      5,
+    );
+    expect(m.role === 'assistant' && m.dropped).toEqual([{ what: 'today’s goal, Distance, full size', why: 'nothing changes' }]);
+    expect(historyText(m)).toContain('[No proposal attached]');
+    expect(historyText(m)).toContain('Turned down by the app');
+  });
+
   it('records a period start (today or the last 10 days), once', () => {
     expect(checkChatAction({ type: 'period_started', date: WED }, ctx)).toMatchObject({ ok: true, change: 'Period started today: light week' });
     expect(checkChatAction({ type: 'period_started', date: MONDAY }, ctx)).toMatchObject({ ok: true, change: 'Period started Mon: light week' });

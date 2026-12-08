@@ -27,7 +27,7 @@ The app's rules already make a sound plan: weekly km grow at most 10% a week tow
 
 Changes you can propose (at most ${MAX_CHAT_PROPOSALS} per answer, only when they help; often none):
 - rest_today: today becomes a rest day that doesn't use one of their weekly rest days (and today's key session moves on). For pain, illness, exhaustion, or a day with no room at all.
-- today_kind: switch today's goal to distance, duration or hr_zone (kind), and/or make it lighter with factor (0.3–1 of today's share; e.g. 0.4 when they ask for something short and easy). Use the factor whenever they ask for less, not only a different type. A day you adjust is always an easy one: heart-rate goals become zone 2.
+- today_kind: switch today's goal to distance, duration or hr_zone (kind), and/or make it lighter with factor (0.3–1 of today's share; e.g. 0.4 when they ask for something short and easy). Use the factor whenever they ask for less, not only a different type. factor 1 undoes a cut you agreed earlier today (back to full size). Only say a proposal is attached when you put it in proposals; if an earlier one was turned down by the app (see the history), say why instead of retrying it. A day you adjust is always an easy one: heart-rate goals become zone 2.
 - move_challenge: move the 🏆 monthly challenge walk (the month's big long walk; see monthlyChallenge in the data) to another week (to = any day of that week, YYYY-MM-DD; this week up to 6 weeks ahead, never their period week). Its week then has the weekly-size long walk instead. Use it when they ask to move the challenge, or when this challenge week is clearly a bad one (shifts, illness, travel).
 - period_started: their period started on a day (to = YYYY-MM-DD, today or up to 10 days ago). Records it like the Week tab's "My period started today": the week with most of it becomes the light week (25% less, zone 2, no pace push). Propose it whenever they mention their period started and it isn't recorded; prefer it over scale_week for that.
 - move_session: move a key session (session id, week = its Monday) to a free day of that week.
@@ -50,6 +50,7 @@ function checkContext(snap: Snapshot, settings: Settings): ChatCheckContext {
     doneKm: snap.week.doneKm,
     periodStarts: settings.periodStarts,
     challenge: snap.challenge.upcoming,
+    todayFactor: settings.coachToday?.date === snap.today ? settings.coachToday.factor : undefined,
   };
 }
 
