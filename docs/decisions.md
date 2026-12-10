@@ -2,6 +2,13 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-10: a map for every walking distance, and the brisk walk's time
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Map | "🗺️ Plan the route on a map" (Today) and "🗺️ Map" (Week) for distance goals, long and brisk walks, today and later days. For today's distance goal the map uses what's left (at least 0.5 km), since walks add up | `walkMeters` in `src/domain/format.ts` |
+| Brisk walk time | Shown in its title and in the Week tab: km × target pace, rounded up to 5 min ("~35 min") | `briskSeconds` |
+
 ## 2026-12-08: the coach can undo today's cut, and says when a proposal was turned down
 
 The coach said "acá va la propuesta" three times but nothing arrived: it proposed today's goal at full size (undoing its earlier 30% cut), the rules saw "same type, not lighter" and dropped it silently.

@@ -5,7 +5,7 @@ import type { ChatMessage } from '../../domain/coachChat';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatKm, formatMinutes, formatValue, goalEmoji, goalSubtitle, goalTitle } from '../../domain/format';
+import { formatKm, formatMinutes, formatValue, goalEmoji, goalSubtitle, goalTitle, walkMeters } from '../../domain/format';
 import { weekSummary } from '../../domain/summary';
 import type { Activity, RegularKind } from '../../domain/types';
 import { addDays, toDateKey } from '../../domain/dates';
@@ -186,11 +186,17 @@ export default function TodayScreen() {
                 ⛰️ {Math.round(progress.ascent.value)} of {progress.ascent.target} m climbed (in the same walk)
               </Text>
             )}
-            {goal.kind === 'long_walk' && !done && (
+            {walkMeters(goal) != null && !done && (
               <Button
                 variant="secondary"
                 title="🗺️ Plan the route on a map"
-                onPress={() => router.push({ pathname: '/route-map', params: { km: String(goal.meters / 1000) } })}
+                onPress={() =>
+                  router.push({
+                    pathname: '/route-map',
+                    // Distance goals add up over the day: the map shows what's left.
+                    params: { km: String((goal.kind === 'distance' ? Math.max(progress.target - progress.value, 500) : walkMeters(goal)!) / 1000), kind: goal.kind },
+                  })
+                }
               />
             )}
             {snapshot.todayRecovery && !done && (

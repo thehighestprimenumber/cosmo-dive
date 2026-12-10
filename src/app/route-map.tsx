@@ -12,11 +12,11 @@ import { routeMapHtml } from '../ui/routeMapHtml';
 import { colors } from '../ui/theme';
 
 /**
- * The long walk on a map: tap where you start, and the circles show how far
+ * A walk's distance on a map (long, brisk or a distance goal): tap where you start, and the circles show how far
  * you can go (out and back: turn at the orange one; a loop: about the green one).
  */
 export default function RouteMapScreen() {
-  const { km: kmParam } = useLocalSearchParams<{ km: string }>();
+  const { km: kmParam, kind } = useLocalSearchParams<{ km: string; kind?: string }>();
   const km = Number(kmParam) || 10;
   const { settings, updateSettings } = useApp();
   const circles = routeCircles(km);
@@ -55,7 +55,9 @@ export default function RouteMapScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 }}>
-        <Text style={styles.h2}>🗺️ Long walk: {formatKm(km * 1000)}</Text>
+        <Text style={styles.h2}>
+          🗺️ {kind === 'brisk_walk' ? 'Brisk walk' : kind === 'distance' ? 'Walk' : 'Long walk'}: {formatKm(km * 1000)}
+        </Text>
         <Text style={styles.body}>
           <Text style={{ color: '#4aa3ff', fontWeight: '700' }}>┄ {formatKm(circles.oneWayM)}</Text> one way: walk
           there (a café?) and come back by bus or train.{'  '}

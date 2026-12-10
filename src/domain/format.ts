@@ -33,8 +33,18 @@ export function goalTitle(goal: GoalSpec, settings: Pick<Settings, 'rideFactor'>
         ? `Long walk: ${formatKm(goal.meters)} with ${goal.ascentM} m of climb`
         : `Long walk: ${formatKm(goal.meters)} in one go`;
     case 'brisk_walk':
-      return `Brisk walk: ${formatKm(goal.meters)} at ${formatSpeed(goal.paceSPerKm)} or faster`;
+      return `Brisk walk: ${formatKm(goal.meters)} at ${formatSpeed(goal.paceSPerKm)} or faster (~${formatMinutes(briskSeconds(goal))})`;
   }
+}
+
+/** About how long a brisk walk takes at its target speed, rounded up to 5 minutes. */
+export function briskSeconds(goal: { meters: number; paceSPerKm: number }): number {
+  return Math.ceil((goal.meters / 1000) * goal.paceSPerKm / 300) * 300;
+}
+
+/** The distance a goal asks you to walk (for the route map), or null for time and heart-rate goals. */
+export function walkMeters(goal: GoalSpec | null | undefined): number | null {
+  return goal && (goal.kind === 'distance' || goal.kind === 'long_walk' || goal.kind === 'brisk_walk') ? goal.meters : null;
 }
 
 /** Seconds per km → "10:30 min/km". */

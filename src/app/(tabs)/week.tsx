@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { addDays, daysBetween } from '../../domain/dates';
-import { formatMinutes, formatValue, goalEmoji, goalTitle } from '../../domain/format';
+import { briskSeconds, formatMinutes, formatValue, walkMeters, goalEmoji, goalTitle } from '../../domain/format';
 import { addEventWithForm } from '../../services/calendar';
 import type { UpcomingChallenge } from '../../domain/challenge';
 import { freeDays, isMovable, sessionOn, type KeySession, type SessionKind, type WeekPlan } from '../../domain/plan';
@@ -211,18 +211,13 @@ function WeekList({ plan }: { plan: WeekPlan }) {
                     {session.kind === 'trek_day' ? ` ${trekIndex(session)}` : ''}
                     {goal && 'meters' in goal ? ` · ${isFuture ? 'about ' : ''}${formatValue(goal, goal.meters)}` : ''}
                     {goal && goal.kind === 'long_walk' && goal.ascentM ? `, ⛰️ ${goal.ascentM} m` : ''}
-                    {goal && goal.kind === 'long_walk' && d >= today ? (
-                      <Text
-                        style={{ color: colors.accent, fontWeight: '700' }}
-                        onPress={() => router.push({ pathname: '/route-map', params: { km: String(goal.meters / 1000) } })}
-                      >
-                        {'  '}🗺️ Map
-                      </Text>
-                    ) : null}
+                    {goal && goal.kind === 'brisk_walk' ? ` (~${formatMinutes(briskSeconds(goal))})` : ''}
+                    {goal && walkMeters(goal) != null && d >= today ? <MapLink km={walkMeters(goal)! / 1000} kind={goal.kind} /> : null}
                   </Text>
                 ) : goal && !isFuture ? (
                   <Text style={styles.muted}>
                     {goalEmoji(goal)} {goalTitle(goal, settings)}
+                    {walkMeters(goal) != null && d >= today ? <MapLink km={walkMeters(goal)! / 1000} kind={goal.kind} /> : null}
                   </Text>
                 ) : (
                   <Text style={styles.muted}>{isFuture ? 'Daily goal, set on the day' : '—'}</Text>
@@ -586,5 +581,16 @@ function UpcomingChallenges() {
         hour for breaks. Move a challenge from the challenge week (or ask the coach).
       </Text>
     </Card>
+  );
+}
+
+function MapLink({ km, kind }: { km: number; kind: string }) {
+  return (
+    <Text
+      style={{ color: colors.accent, fontWeight: '700' }}
+      onPress={() => router.push({ pathname: '/route-map', params: { km: String(km), kind } })}
+    >
+      {'  '}🗺️ Map
+    </Text>
   );
 }
