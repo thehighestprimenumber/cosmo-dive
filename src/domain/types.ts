@@ -27,6 +27,8 @@ export type Activity = {
   durationS: number;
   /** Time actually moving (without pauses and stops), when known. */
   movingS?: number | null;
+  /** Where movingS came from (diagnostics): pause segments and distance records Health Connect gave for it. */
+  movingInfo?: { pauses: number; records: number; ownRecords: number };
   /** null when the source has no distance (e.g. stationary bike). */
   distanceM: number | null;
   /** Heart rate samples recorded during the activity (may be empty). */

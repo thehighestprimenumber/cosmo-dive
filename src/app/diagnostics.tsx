@@ -159,6 +159,8 @@ export default function DiagnosticsScreen() {
               {report.error && <Text style={[styles.muted, { color: colors.missed }]}>{report.error}</Text>}
             </Card>
 
+            <BriskCheck activities={report.activities} />
+
             {report.permissions && (
               <Card>
                 <Label>Health Connect permissions</Label>
@@ -318,6 +320,32 @@ function WidgetCard() {
         To add it: long-press your home screen → Widgets → Daily Spark. It updates after every sync, including
         background ones.
       </Text>
+    </Card>
+  );
+}
+
+/** What a brisk walk sees in each recent walk: distance, total and walking time, and where the walking time came from. */
+function BriskCheck({ activities }: { activities: Activity[] }) {
+  const from = startOfDay(addDays(toDateKey(new Date()), -3)).getTime();
+  const walks = activities.filter((a) => a.start >= from && (a.sport === 'walk' || a.label?.includes('walk') || a.label?.includes('hik')));
+  const hm = (s: number) => `${Math.floor(s / 3600)}:${String(Math.round((s % 3600) / 60)).padStart(2, '0')}`;
+  const kmh = (m: number, s: number) => (s > 0 ? ((m / 1000) / (s / 3600)).toFixed(1) : '–');
+  return (
+    <Card>
+      <Label>Brisk walk check (last 3 days)</Label>
+      {walks.length === 0 && <Text style={styles.muted}>No walks recorded.</Text>}
+      {walks.map((a) => {
+        const m = a.distanceM ?? 0;
+        const i = a.movingInfo;
+        return (
+          <Text key={a.id} style={[styles.muted, { paddingVertical: 4 }]}>
+            {new Date(a.start).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · {a.label ?? a.sport} ({a.sport}
+            {a.synthetic ? ', not a workout' : ''}) · {(m / 1000).toFixed(2)} km{'\n'}
+            total {hm(a.durationS)} = {kmh(m, a.durationS)} km/h · walking {a.movingS != null ? `${hm(a.movingS)} = ${kmh(m, a.movingS)} km/h` : 'unknown'}
+            {'\n'}pauses {i?.pauses ?? '?'} · distance records {i?.records ?? '?'} ({i?.ownRecords ?? '?'} from {a.origin.split('.').pop()})
+          </Text>
+        );
+      })}
     </Card>
   );
 }

@@ -253,12 +253,15 @@ export const healthConnectSource: ActivitySource = {
         const pauses = (s.segments ?? [])
           .filter((g) => g.segmentType === PAUSE)
           .map((g) => ({ start: new Date(g.startTime).getTime(), end: new Date(g.endTime).getTime() }));
+        const info = { pauses: pauses.length, records: 0, ownRecords: 0 };
         const distances =
           sportOf(s.exerciseType) === 'walk'
             ? await readAll('Distance', start, end)
                 .then((rs) => {
                   // The workout's own app first; the watch and phone can write under different origins.
                   const own = rs.filter((r) => origin === 'unknown' || r.metadata?.dataOrigin === origin);
+                  info.records = rs.length;
+                  info.ownRecords = own.length;
                   return (own.length >= 3 ? own : rs).map((r) => ({ start: new Date(r.startTime).getTime(), end: new Date(r.endTime).getTime(), m: r.distance.inMeters }));
                 })
                 .catch(() => [])
@@ -286,6 +289,7 @@ export const healthConnectSource: ActivitySource = {
           end: end.getTime(),
           durationS: (end.getTime() - start.getTime()) / 1000,
           movingS,
+          movingInfo: info,
           distanceM: distanceM > 0 ? distanceM : null,
           ascentM,
           hr,
