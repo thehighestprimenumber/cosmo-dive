@@ -25,6 +25,8 @@ export type Activity = {
   start: number;
   end: number;
   durationS: number;
+  /** Time actually moving (without pauses and stops), when known. */
+  movingS?: number | null;
   /** null when the source has no distance (e.g. stationary bike). */
   distanceM: number | null;
   /** Heart rate samples recorded during the activity (may be empty). */

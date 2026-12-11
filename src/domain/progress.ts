@@ -38,10 +38,7 @@ export function measure(
       // One outing, not several added up (with a climb target, that same outing's climb).
       return bestLongWalk(goal, activities).value;
     case 'brisk_walk':
-      return activities
-        .filter((a) => a.sport === 'walk' && !a.synthetic && (a.distanceM ?? 0) >= 1000)
-        .filter((a) => a.durationS / (a.distanceM! / 1000) <= goal.paceSPerKm)
-        .reduce((s, a) => s + a.distanceM!, 0);
+      return briskMeters(activities, goal.paceSPerKm);
   }
 }
 
@@ -66,6 +63,36 @@ export function progressOf(
  * trek doesn't end the walk either.
  */
 export const OUTING_GAP_MS = 30 * 60_000;
+
+/** A walk's average speed while moving, in seconds per km (pauses left out when known). */
+export function movingPace(a: Activity): number | null {
+  if (!a.distanceM) return null;
+  return (a.movingS ?? a.durationS) / (a.distanceM / 1000);
+}
+
+/**
+ * Brisk walk metres: walks of 1 km+ whose moving speed reaches the target.
+ * Samsung can split one walk into parts: if a whole outing (parts up to 30
+ * minutes apart) is fast enough, all of it counts, short parts included.
+ */
+export function briskMeters(activities: Activity[], paceSPerKm: number): number {
+  const walks = activities.filter((a) => a.sport === 'walk' && !a.synthetic && (a.distanceM ?? 0) > 0).sort((a, b) => a.start - b.start);
+  const groups: Activity[][] = [];
+  for (const w of walks) {
+    const g = groups[groups.length - 1];
+    if (g && w.start - Math.max(...g.map((x) => x.end)) <= OUTING_GAP_MS) g.push(w);
+    else groups.push([w]);
+  }
+  let total = 0;
+  for (const g of groups) {
+    const parts = g.filter((a) => a.distanceM! >= 1000 && movingPace(a)! <= paceSPerKm).reduce((s, a) => s + a.distanceM!, 0);
+    const m = g.reduce((s, a) => s + a.distanceM!, 0);
+    const t = g.reduce((s, a) => s + (a.movingS ?? a.durationS), 0);
+    const whole = m >= 1000 && t / (m / 1000) <= paceSPerKm ? m : 0;
+    total += Math.max(parts, whole);
+  }
+  return total;
+}
 
 /** Recorded walks grouped into outings: consecutive walks with breaks of up to 30 minutes. */
 export function outings(activities: Activity[]): { distanceM: number; ascentM: number; start: number; end: number }[] {

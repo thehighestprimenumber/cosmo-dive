@@ -5,7 +5,8 @@ import type { ChatMessage } from '../../domain/coachChat';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatKm, formatMinutes, formatValue, goalEmoji, goalSubtitle, goalTitle, walkMeters } from '../../domain/format';
+import { formatKm, formatMinutes, formatValue, goalEmoji, goalSubtitle, goalTitle, walkMeters, formatSpeed } from '../../domain/format';
+import { movingPace } from '../../domain/progress';
 import { weekSummary } from '../../domain/summary';
 import type { Activity, RegularKind } from '../../domain/types';
 import { addDays, toDateKey } from '../../domain/dates';
@@ -167,6 +168,7 @@ export default function TodayScreen() {
                 ? `Goal complete! 🎉 ${formatValue(goal, progress.value)}`
                 : `${formatValue(goal, progress.value)} of ${formatValue(goal, progress.target)}`}
             </Text>
+            {goal.kind === 'brisk_walk' && <BriskWalks activities={snapshot.todayActivities} paceSPerKm={goal.paceSPerKm} />}
             {goal.kind === 'distance' && <DistanceBreakdown activities={snapshot.todayActivities} rideFactor={settings.rideFactor} />}
             {progress.strength && (
               <Text style={styles.body}>
@@ -469,6 +471,25 @@ function CoachNote({ today, syncedAt }: { today: string; syncedAt: number }) {
 }
 
 /** For distance goals: what was walked and what was ridden (rides count 1/rideFactor). */
+/** Each walk today with its speed while moving, so you can see why it counts or not. */
+function BriskWalks({ activities, paceSPerKm }: { activities: Activity[]; paceSPerKm: number }) {
+  const walks = activities.filter((a) => a.sport === 'walk' && !a.synthetic && (a.distanceM ?? 0) >= 200);
+  if (!walks.length) return null;
+  return (
+    <Text style={styles.hint}>
+      {walks
+        .map((a) => {
+          const pace = movingPace(a)!;
+          const time = new Date(a.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          return `${time}: ${formatKm(a.distanceM!)} at ${formatSpeed(pace)}${a.movingS == null ? '*' : ''} ${pace <= paceSPerKm ? '✓' : '(slower)'}`;
+        })
+        .join(' · ')}
+      {'\n'}Speed while walking, pauses left out.
+      {walks.some((a) => a.movingS == null) ? ' *Health Connect didn’t say when you paused: total time used.' : ''}
+    </Text>
+  );
+}
+
 function DistanceBreakdown({ activities, rideFactor }: { activities: Activity[]; rideFactor: number }) {
   const walkM = activities.filter((a) => a.sport === 'walk').reduce((t, a) => t + (a.distanceM ?? 0), 0);
   const rideM = activities.filter((a) => a.sport === 'ride').reduce((t, a) => t + (a.distanceM ?? 0), 0);

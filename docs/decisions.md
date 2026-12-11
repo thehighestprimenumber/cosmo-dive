@@ -2,6 +2,17 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-11: brisk walks use the time walking, not the time with pauses
+
+An 8.29 km walk at 5.0 km/h (Samsung: 1:37:53 walking, 2:09:42 total) didn't count for a 4.6 km/h brisk walk: the app divided by the session's start-to-end time (3.8 km/h).
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Moving time | Pause segments, or the session's distance records (stretches under 1.8 km/h are stops), whichever is shorter; never under 30% of the total. Unknown → total time, as before | `movingSeconds` in `src/domain/moving.ts`, read in `healthConnect.ts` |
+| Split walks | If a whole outing (parts up to 30 min apart) is fast enough, all of it counts, parts under 1 km included | `briskMeters` in `src/domain/progress.ts` |
+| Showing it | On a brisk walk day, Today lists each walk with its speed while walking and ✓/(slower); * when Health Connect didn't say when you paused | `BriskWalks` |
+| Past days | Rechecked on the next sync (last 35 days) | `RECHECK_DAYS` |
+
 ## 2026-12-10: a map for every walking distance, and the brisk walk's time
 
 | Topic | Decision | Why / how to change |

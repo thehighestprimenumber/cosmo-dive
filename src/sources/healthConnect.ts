@@ -12,6 +12,7 @@ import {
 import { readMoveMinutes } from '../../modules/health-extra';
 import { toDateKey } from '../domain/dates';
 import { dedupeActivities } from '../domain/progress';
+import { movingSeconds } from '../domain/moving';
 import { periodsFromDays, type Period } from '../domain/cycle';
 import { lowPoint, type Night } from '../domain/readiness';
 import type { Activity, HrSample, Sport } from '../domain/types';
@@ -57,7 +58,7 @@ const between = (from: Date, to: Date) => ({
 });
 
 async function readAll<
-  T extends 'ExerciseSession' | 'HeartRate' | 'SleepSession' | 'MenstruationPeriod' | 'MenstruationFlow',
+  T extends 'ExerciseSession' | 'Distance' | 'HeartRate' | 'SleepSession' | 'MenstruationPeriod' | 'MenstruationFlow',
 >(
   type: T,
   from: Date,
@@ -247,6 +248,23 @@ export const healthConnectSource: ActivitySource = {
           .then((r) => (r.dataOrigins?.length ? r.ELEVATION_GAINED_TOTAL?.inMeters ?? 0 : null))
           .catch(() => null);
 
+        // Walking time without pauses (Samsung's "workout duration"), for brisk walks.
+        const PAUSE = 39;
+        const pauses = (s.segments ?? [])
+          .filter((g) => g.segmentType === PAUSE)
+          .map((g) => ({ start: new Date(g.startTime).getTime(), end: new Date(g.endTime).getTime() }));
+        const distances =
+          sportOf(s.exerciseType) === 'walk'
+            ? await readAll('Distance', start, end)
+                .then((rs) => {
+                  // The workout's own app first; the watch and phone can write under different origins.
+                  const own = rs.filter((r) => origin === 'unknown' || r.metadata?.dataOrigin === origin);
+                  return (own.length >= 3 ? own : rs).map((r) => ({ start: new Date(r.startTime).getTime(), end: new Date(r.endTime).getTime(), m: r.distance.inMeters }));
+                })
+                .catch(() => [])
+            : [];
+        const movingS = movingSeconds(start.getTime(), end.getTime(), pauses, distances);
+
         const hrRecords = await readAll('HeartRate', start, end);
         const seen = new Set<number>();
         const hr: HrSample[] = [];
@@ -267,6 +285,7 @@ export const healthConnectSource: ActivitySource = {
           start: start.getTime(),
           end: end.getTime(),
           durationS: (end.getTime() - start.getTime()) / 1000,
+          movingS,
           distanceM: distanceM > 0 ? distanceM : null,
           ascentM,
           hr,
