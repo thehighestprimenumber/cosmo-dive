@@ -35,6 +35,26 @@ describe('moving time (Samsung’s “workout duration”)', () => {
   });
 });
 
+describe('records from several apps (the 10 Dec walk: 265 records, 1 from Samsung Health)', () => {
+  // 130 min: walking 0–60 and 92–130, stopped 60–92. The watch writes every 30 s; the phone every minute, overlapping.
+  const recs: { start: number; end: number; m: number; origin: string }[] = [];
+  for (let t = 0; t < 130 * 60; t += 30) {
+    const moving = t < 60 * 60 || t >= 92 * 60;
+    recs.push({ start: T0 + t * 1000, end: T0 + (t + 30) * 1000, m: moving ? 45 : 2, origin: 'watch' });
+  }
+  for (let t = 0; t < 130 * 60; t += 60) {
+    const moving = t < 60 * 60 || t >= 92 * 60;
+    recs.push({ start: T0 + t * 1000, end: T0 + (t + 60) * 1000, m: moving ? 90 : 3, origin: 'phone' });
+  }
+  it('overlaps aren’t added up: the stop is left out', () => {
+    expect(movingSeconds(T0, T0 + min(130), [], recs, 8290)).toBe(98 * 60);
+  });
+  it('records covering only part of the walk (faster than 8 km/h) are ignored', () => {
+    const part = recs.filter((r) => r.origin === 'watch' && r.start < T0 + min(10));
+    expect(movingSeconds(T0, T0 + min(130), [], part, 8290)).toBeNull();
+  });
+});
+
 describe('brisk walk', () => {
   it('counts the 8.29 km walk at 5.0 km/h while moving, though 3.8 km/h overall', () => {
     expect(briskMeters([walk(0, 130, 8.29)], PACE_4_6)).toBe(0); // the old way: pauses included

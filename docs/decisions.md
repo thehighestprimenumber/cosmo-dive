@@ -20,6 +20,7 @@ An 8.29 km walk at 5.0 km/h (Samsung: 1:37:53 walking, 2:09:42 total) didn't cou
 | Topic | Decision | Why / how to change |
 |---|---|---|
 | Moving time | Pause segments, or the session's distance records (stretches under 1.8 km/h are stops), whichever is shorter; never under 30% of the total. Unknown → total time, as before | `movingSeconds` in `src/domain/moving.ts`, read in `healthConnect.ts` |
+| Several apps' records (fixed the same day) | Health Connect gave 265 distance records for one walk, only 1 from Samsung Health, overlapping (watch, phone…): adding them up hid the 32-min stop. Now: the app with the most records, overlaps merged, gaps are stops; ignored if it would make the walk faster than 8 km/h (records covering only part of it) | `movingSeconds`; Diagnostics → "Brisk walk check" shows records by app |
 | Split walks | If a whole outing (parts up to 30 min apart) is fast enough, all of it counts, parts under 1 km included | `briskMeters` in `src/domain/progress.ts` |
 | Showing it | On a brisk walk day, Today lists each walk with its speed while walking and ✓/(slower); * when Health Connect didn't say when you paused | `BriskWalks` |
 | Past days | Rechecked on the next sync (last 35 days) | `RECHECK_DAYS` |

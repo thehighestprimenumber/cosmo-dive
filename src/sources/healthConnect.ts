@@ -253,7 +253,7 @@ export const healthConnectSource: ActivitySource = {
         const pauses = (s.segments ?? [])
           .filter((g) => g.segmentType === PAUSE)
           .map((g) => ({ start: new Date(g.startTime).getTime(), end: new Date(g.endTime).getTime() }));
-        const info = { pauses: pauses.length, records: 0, ownRecords: 0 };
+        const info: NonNullable<Activity['movingInfo']> = { pauses: pauses.length, records: 0, ownRecords: 0 };
         const distances =
           sportOf(s.exerciseType) === 'walk'
             ? await readAll('Distance', start, end)
@@ -262,11 +262,12 @@ export const healthConnectSource: ActivitySource = {
                   const own = rs.filter((r) => origin === 'unknown' || r.metadata?.dataOrigin === origin);
                   info.records = rs.length;
                   info.ownRecords = own.length;
-                  return (own.length >= 3 ? own : rs).map((r) => ({ start: new Date(r.startTime).getTime(), end: new Date(r.endTime).getTime(), m: r.distance.inMeters }));
+                  info.origins = [...new Set(rs.map((r) => r.metadata?.dataOrigin ?? '?'))].map((o) => `${o.split('.').pop()} ${rs.filter((r) => (r.metadata?.dataOrigin ?? '?') === o).length}`).join(', ');
+                  return (own.length >= 3 ? own : rs).map((r) => ({ start: new Date(r.startTime).getTime(), end: new Date(r.endTime).getTime(), m: r.distance.inMeters, origin: r.metadata?.dataOrigin }));
                 })
                 .catch(() => [])
             : [];
-        const movingS = movingSeconds(start.getTime(), end.getTime(), pauses, distances);
+        const movingS = movingSeconds(start.getTime(), end.getTime(), pauses, distances, distanceM);
 
         const hrRecords = await readAll('HeartRate', start, end);
         const seen = new Set<number>();

@@ -342,7 +342,7 @@ function BriskCheck({ activities }: { activities: Activity[] }) {
             {new Date(a.start).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · {a.label ?? a.sport} ({a.sport}
             {a.synthetic ? ', not a workout' : ''}) · {(m / 1000).toFixed(2)} km{'\n'}
             total {hm(a.durationS)} = {kmh(m, a.durationS)} km/h · walking {a.movingS != null ? `${hm(a.movingS)} = ${kmh(m, a.movingS)} km/h` : 'unknown'}
-            {'\n'}pauses {i?.pauses ?? '?'} · distance records {i?.records ?? '?'} ({i?.ownRecords ?? '?'} from {a.origin.split('.').pop()})
+            {'\n'}pauses {i?.pauses ?? '?'} · distance records {i?.records ?? '?'} ({i?.ownRecords ?? '?'} from {a.origin.split('.').pop()}){i?.origins ? `\nby app: ${i.origins}` : ''}
           </Text>
         );
       })}
