@@ -2,6 +2,17 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-11: undo a goal type picked by mistake, even once done
+
+The owner switched a brisk walk day to "Distance" by mistake; the 3 km goal completed and the brisk walk moved on.
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| What undo does | The key session that left that day comes back to it (pinned), the day's stored goal is deleted and remade from the plan, and the day is checked again with what you did. It's the one exception to "stored goals are never rewritten": only on your tap. If the remade goal isn't met, the day is incomplete and the session slides on as usual | `restoreDay` in `refresh`, `switchedAway` / `restoreSession` in `src/domain/plan.ts` |
+| Where | Week tab, on that day: "You switched this day's goal… ↩️ Undo" (with a confirmation). Coach: new proposal `restore_day` | Last 7 days only (`RESTORE_DAYS`) |
+| Which session | Recorded from now on (`meta.switchedFrom`). For days switched earlier: the session planned that day; the coach (and the undo) can also guess the one that had slid onto it | |
+| Not undoable | Putting the day back can't itself be undone | |
+
 ## 2026-12-11: brisk walks use the time walking, not the time with pauses
 
 An 8.29 km walk at 5.0 km/h (Samsung: 1:37:53 walking, 2:09:42 total) didn't count for a 4.6 km/h brisk walk: the app divided by the session's start-to-end time (3.8 km/h).

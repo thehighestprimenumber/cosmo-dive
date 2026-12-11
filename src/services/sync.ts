@@ -20,6 +20,9 @@ import { hasElevationData, longWalkClimb, typicalClimbPerKm } from '../domain/el
 import {
   dropSession,
   forwardMissed,
+  RESTORE_DAYS,
+  restoreSession,
+  switchedAway,
   freeDays,
   goalKindOf,
   isMovable,
@@ -213,6 +216,8 @@ export async function refresh(
     fullRebuild?: boolean;
     regenerateToday?: boolean;
     todayKind?: RegularKind;
+    /** Put this day's goal back to the plan's (undo a goal type you picked that day, even once done). */
+    restoreDay?: DateKey;
     /** Work days from your calendar (optional). */
     calendar?: WorkCalendar | null;
     /** The forecast for your town (optional). */
@@ -228,6 +233,21 @@ export async function refresh(
   const recheckFrom = opts.fullRebuild ? start : maxKey(start, addDays(today, -RECHECK_DAYS));
   const last = await lastGoalDate(db);
   let generateFrom = maxKey(last ? addDays(last, 1) : start, maxKey(start, addDays(today, -BACKFILL_MAX_DAYS)));
+
+  // Undo a goal type picked that day: the planned key session goes back and the day's goal is remade.
+  const restore = opts.restoreDay && opts.restoreDay <= today && opts.restoreDay >= maxKey(start, addDays(today, -RESTORE_DAYS)) ? opts.restoreDay : null;
+  if (restore) {
+    const monday = mondayOf(restore);
+    const saved = await loadWeekPlan(db, monday);
+    const p = saved ? normalizePlan(saved) : null;
+    const stored = (await loadGoals(db, restore, restore))[0];
+    const s = switchedAway(p, restore, { kind: stored?.goal?.kind, switchedFrom: stored?.meta?.switchedFrom }, true);
+    if (p && s) {
+      await saveWeekPlan(db, restoreSession(p, s.id, restore));
+      await deleteGoal(db, restore);
+      generateFrom = minKey(generateFrom, restore);
+    }
+  }
 
   const goals = new Map((await loadGoals(db, start, today)).map((g) => [g.date, g]));
   const todays = goals.get(today);
@@ -369,7 +389,8 @@ export async function refresh(
     await saveWeekPlan(db, plan);
   }
   // Missed key sessions slide to the next free day this week.
-  const forwarded = forwardMissed(plan, today, doneOn);
+  // A day just put back is judged once its goal is remade (below), not before.
+  const forwarded = forwardMissed(plan, today, (d) => d === restore || doneOn(d));
   if (forwarded.moved.length || forwarded.plan !== plan) {
     plan = forwarded.plan;
     await saveWeekPlan(db, plan);
@@ -386,7 +407,9 @@ export async function refresh(
   }
   // You picked another goal type for today: today's key session moves on.
   const todaysSession = sessionOn(plan, today);
+  let switchedFrom: string | undefined;
   if (opts.todayKind && todaysSession && isMovable(todaysSession)) {
+    switchedFrom = todaysSession.id;
     const to = freeDays(plan, today, true, todaysSession.id)[0];
     plan = to ? moveSession(plan, todaysSession.id, to, today, true) : dropSession(plan, todaysSession.id);
     await saveWeekPlan(db, plan);
@@ -609,6 +632,7 @@ export async function refresh(
           },
         };
       }
+      if (date === today && switchedFrom) daily = { ...daily, meta: { ...(daily.meta ?? { base: 0, notes: [] }), switchedFrom } };
       await insertGoal(db, daily);
       goals.set(date, daily);
     }

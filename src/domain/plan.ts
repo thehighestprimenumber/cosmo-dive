@@ -222,3 +222,37 @@ export function avoidBusyDays(
   }
   return { plan: p, moved };
 }
+
+/** How far back a day's goal can be put back to the plan's. */
+export const RESTORE_DAYS = 7;
+
+/**
+ * The key session planned for `date` that left it because you picked another
+ * goal type that day (it moved on, or was dropped), if that day's goal isn't
+ * it now. Putting it back makes that day's goal the planned one again.
+ */
+export function switchedAway(
+  plan: WeekPlan | null | undefined,
+  date: DateKey,
+  goal: { kind?: string; switchedFrom?: string } | undefined,
+  /** Also guess one that had slid onto that day (for days switched before this was recorded). */
+  guess = false,
+): KeySession | null {
+  if (!plan || !goal?.kind) return null;
+  const goalKind = goal.kind;
+  const left = (x: KeySession) => isMovable(x) && (x.day > date || x.dropped);
+  // Planned for that day; else one that had slid onto it from an earlier day (the latest planned).
+  const s = goal.switchedFrom
+    ? plan.sessions.find((x) => x.id === goal.switchedFrom && left(x))
+    : (plan.sessions.find((x) => x.plannedDay === date && left(x)) ??
+      (guess ? plan.sessions.filter((x) => x.plannedDay < date && left(x)).sort((a, b) => (a.plannedDay < b.plannedDay ? 1 : -1))[0] : undefined));
+  if (!s || goalKind === goalKindOf(s.kind)) return null;
+  // Another session already on that day stays.
+  if (plan.sessions.some((x) => x.id !== s.id && !x.dropped && x.day === date)) return null;
+  return s;
+}
+
+/** Puts that session back on its day (pinned, so work days don't move it). */
+export function restoreSession(plan: WeekPlan, id: string, date: DateKey): WeekPlan {
+  return { ...plan, sessions: plan.sessions.map((x) => (x.id === id ? { ...x, day: date, dropped: false, pinned: true } : x)) };
+}

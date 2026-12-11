@@ -23,7 +23,7 @@ type Ctx = {
   sourceStatus: SourceStatus | null;
   syncing: boolean;
   error: string | null;
-  refresh: (opts?: { fullRebuild?: boolean; regenerateToday?: boolean; todayKind?: RegularKind }) => Promise<void>;
+  refresh: (opts?: { fullRebuild?: boolean; regenerateToday?: boolean; todayKind?: RegularKind; restoreDay?: string }) => Promise<void>;
   updateSettings: (patch: Partial<Settings>) => Promise<Settings>;
   /** Move a key session to another free day of its week, then re-sync. */
   moveKeySession: (week: DateKey, id: string, to: DateKey) => Promise<void>;
@@ -53,7 +53,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const inFlight = useRef<Promise<void> | null>(null);
 
   const doRefresh = useCallback(
-    async (opts: { fullRebuild?: boolean; regenerateToday?: boolean; todayKind?: RegularKind } = {}) => {
+    async (opts: { fullRebuild?: boolean; regenerateToday?: boolean; todayKind?: RegularKind; restoreDay?: string } = {}) => {
       const s = settingsRef.current;
       if (!s?.onboarded) return;
       if (inFlight.current) return inFlight.current;

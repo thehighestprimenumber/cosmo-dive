@@ -2,7 +2,7 @@ import { checkAction, type CoachAction, type ProposalStatus } from './coach';
 import { addDays, daysBetween, mondayOf } from './dates';
 import { CHALLENGE_MOVE_WEEKS } from './volume';
 import { formatValue, goalTitle } from './format';
-import { freeDays, isMovable, sessionById, sessionOn, type SessionKind, type WeekPlan } from './plan';
+import { freeDays, isMovable, sessionById, RESTORE_DAYS, sessionOn, switchedAway, type SessionKind, type WeekPlan } from './plan';
 import type { DateKey, DayStatus, GoalEvent, GoalMeta, GoalSpec, Progress, RegularKind, Settings } from './types';
 import { MIN_FACTOR } from './coach';
 
@@ -25,7 +25,9 @@ export type ChatAction =
    */
   | { type: 'today_kind'; date: DateKey; kind: RegularKind | null; factor?: number }
   /** Move this month's challenge walk to another week (`to`: any day of that week). */
-  | { type: 'move_challenge'; month: string; from: DateKey; to: DateKey };
+  | { type: 'move_challenge'; month: string; from: DateKey; to: DateKey }
+  /** Undo a goal type picked on a day this week (even once done): that day's planned key session comes back. */
+  | { type: 'restore_day'; date: DateKey };
 
 export type ChatProposal = {
   id: string;
@@ -197,12 +199,21 @@ export type ChatCheckContext = {
   challenge?: { month: string; week: DateKey; periodWeeks: DateKey[]; done: boolean };
   /** Today's size the coach already agreed (coachToday.factor), if any. */
   todayFactor?: number;
+  /** Each day's goal type this week (to see which day's switch can be undone). */
+  dayGoalKinds?: Record<DateKey, string>;
 };
 
 export type ChatChecked = { ok: true; action: ChatAction; change: string; adjusted?: string } | { ok: false; why: string };
 
 export function checkChatAction(a: ChatAction, c: ChatCheckContext): ChatChecked {
   switch (a.type) {
+    case 'restore_day': {
+      if (a.date > c.today || a.date < addDays(c.today, -RESTORE_DAYS)) return { ok: false, why: 'only a day in the last week' };
+      const s = switchedAway(c.plan, a.date, { kind: c.dayGoalKinds?.[a.date] }, true);
+      if (!s) return { ok: false, why: 'that day’s goal wasn’t switched away from a planned session' };
+      const label = s.kind === 'brisk_walk' ? 'brisk walk' : 'long walk';
+      return { ok: true, action: a, change: `${a.date === c.today ? 'Today' : weekdayOf(a.date)}: back to the planned ${label} (checked again)` };
+    }
     case 'move_challenge': {
       const ch = c.challenge;
       if (!ch) return { ok: false, why: 'no challenge to move' };
@@ -308,10 +319,10 @@ export const CHAT_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          type: { type: 'string', enum: ['move_session', 'scale_week', 'rest_today', 'today_kind', 'period_started', 'move_challenge'] },
+          type: { type: 'string', enum: ['move_session', 'scale_week', 'rest_today', 'today_kind', 'period_started', 'move_challenge', 'restore_day'] },
           week: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'move_session / scale_week: the Monday of the week (YYYY-MM-DD).' },
           session_id: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-          to: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'move_session: a free day, YYYY-MM-DD. period_started: the day it started, YYYY-MM-DD. move_challenge: any day of the week to move it to, YYYY-MM-DD.' },
+          to: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'move_session: a free day, YYYY-MM-DD. period_started: the day it started, YYYY-MM-DD. move_challenge: any day of the week to move it to, YYYY-MM-DD. restore_day: the day, YYYY-MM-DD.' },
           factor: {
             anyOf: [{ type: 'number' }, { type: 'null' }],
             description: 'scale_week: e.g. 0.85 for 15% fewer km. today_kind: optional, today’s share × factor (0.3–1), e.g. 0.4 for a short easy day.',
@@ -353,6 +364,7 @@ export function chatReplyFrom(raw: unknown, c: ChatCheckContext, id: string, at:
     if (!reason) continue;
     let action: ChatAction | null = null;
     if (p.type === 'rest_today') action = { type: 'rest_today', date: c.today };
+    else if (p.type === 'restore_day' && str(p.to)) action = { type: 'restore_day', date: p.to as string };
     else if (p.type === 'move_challenge' && str(p.to)) {
       action = { type: 'move_challenge', month: c.challenge?.month ?? '', from: c.challenge?.week ?? '', to: p.to as string };
     }
@@ -408,6 +420,7 @@ function describeRaw(p: Raw): string {
     }
     case 'move_session': return `move ${str(p.session_id) ?? 'a session'} to ${str(p.to) ?? '?'}`;
     case 'scale_week': return `week of ${str(p.week) ?? '?'} × ${typeof p.factor === 'number' ? p.factor : '?'}`;
+    case 'restore_day': return `put ${str(p.to) ?? '?'} back to the planned goal`;
     case 'move_challenge': return `move the challenge to ${str(p.to) ?? '?'}`;
     case 'period_started': return 'period started';
     default: return String(p.type ?? 'a change');

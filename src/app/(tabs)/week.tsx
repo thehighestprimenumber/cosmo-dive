@@ -6,7 +6,7 @@ import { addDays, daysBetween } from '../../domain/dates';
 import { briskSeconds, formatMinutes, formatValue, walkMeters, goalEmoji, goalTitle } from '../../domain/format';
 import { addEventWithForm } from '../../services/calendar';
 import type { UpcomingChallenge } from '../../domain/challenge';
-import { freeDays, isMovable, sessionOn, type KeySession, type SessionKind, type WeekPlan } from '../../domain/plan';
+import { freeDays, isMovable, RESTORE_DAYS, sessionOn, switchedAway, type KeySession, type SessionKind, type WeekPlan } from '../../domain/plan';
 import type { DateKey, GoalEvent } from '../../domain/types';
 import { sourceFor } from '../../sources';
 import { useApp } from '../../state/AppState';
@@ -222,6 +222,30 @@ function WeekList({ plan }: { plan: WeekPlan }) {
                 ) : (
                   <Text style={styles.muted}>{isFuture ? 'Daily goal, set on the day' : '—'}</Text>
                 )}
+                {(() => {
+                  const away = d <= today && d >= addDays(today, -RESTORE_DAYS) ? switchedAway(plan, d, { kind: view?.goal?.kind, switchedFrom: view?.meta?.switchedFrom }) : null;
+                  if (!away) return null;
+                  return (
+                    <Text style={styles.hint}>
+                      You switched this day’s goal: the {SESSION_LABEL[away.kind].toLowerCase()} moved on.{' '}
+                      <Text
+                        style={{ color: colors.accent, fontWeight: '700' }}
+                        onPress={() =>
+                          Alert.alert(
+                            'Back to the planned goal?',
+                            `${dayName(d)}’s goal goes back to the ${SESSION_LABEL[away.kind].toLowerCase()} and is checked again with what you did that day, even if it was already complete.`,
+                            [
+                              { text: 'Cancel', style: 'cancel' },
+                              { text: 'Put it back', onPress: () => void refresh({ restoreDay: d }) },
+                            ],
+                          )
+                        }
+                      >
+                        ↩️ Undo
+                      </Text>
+                    </Text>
+                  );
+                })()}
                 {session && session.day !== session.plannedDay && (
                   <Text style={styles.hint}>
                     Moved from {dayName(session.plannedDay)}

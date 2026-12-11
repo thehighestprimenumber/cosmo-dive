@@ -93,6 +93,8 @@ export type GoalMeta = {
   pace?: number;
   /** Strength is part of this day's goal: this many minutes of this kind. */
   strength?: { focus: 'lower' | 'upper' | 'full'; minutes: number };
+  /** You picked another goal type that day: the key session (id) that moved on. */
+  switchedFrom?: string;
 };
 
 /**

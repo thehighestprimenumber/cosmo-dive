@@ -353,6 +353,28 @@ describe('refresh', () => {
       expect(chosen.todayRecovery).toBe(false);
     });
 
+    it('undo a goal type picked on a key session day, even once done: the session comes back', async () => {
+      const db = fakeDb();
+      await migrate(db);
+      const plain = await refresh(db, sourceOf(history), s, { now: at(MON, 9) });
+      const brisk = plain.plan.sessions.find((x) => x.kind === 'brisk_walk')!;
+      const day = brisk.day;
+      // That day: switched to distance by mistake, and a short walk completed it.
+      const acts = [...history, { ...walk(day, 60), id: 'x', distanceM: 7000 }];
+      const switched = await refresh(db, sourceOf(acts), s, { now: at(day, 20), regenerateToday: true, todayKind: 'distance' });
+      expect(switched.todayGoal?.kind).toBe('distance');
+      expect(switched.todayProgress?.done).toBe(true);
+      const next = addDays(day, 1);
+      const after = await refresh(db, sourceOf(acts), s, { now: at(next, 9) });
+      expect(after.days.get(day)?.goal?.kind).toBe('distance');
+      const back = await refresh(db, sourceOf(acts), s, { now: at(next, 9), restoreDay: day });
+      expect(back.days.get(day)?.goal?.kind).toBe('brisk_walk');
+      expect(back.plan.sessions.find((x) => x.id === brisk.id)?.day).toBe(day);
+      // Nothing to undo any more, and other days can't be "restored".
+      const again = await refresh(db, sourceOf(acts), s, { now: at(next, 9), restoreDay: day });
+      expect(again.days.get(day)?.goal?.kind).toBe('brisk_walk');
+    });
+
     it('work days from the calendar: the long walk moves off them, a regular goal is lighter', async () => {
       const db = fakeDb();
       await migrate(db);

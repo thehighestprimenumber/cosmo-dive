@@ -85,6 +85,14 @@ describe('chat proposals', () => {
     expect(historyText(m)).toContain('Turned down by the app');
   });
 
+  it('puts back a day switched away from its planned session, within the last week', () => {
+    const moved: WeekPlan = { ...plan, sessions: [{ id: 'brisk', kind: 'brisk_walk', day: addDays(MONDAY, 3), plannedDay: addDays(MONDAY, 1) }, plan.sessions[1]] };
+    const c = { ...ctx, plan: moved, dayGoalKinds: { [addDays(MONDAY, 1)]: 'distance' } };
+    expect(checkChatAction({ type: 'restore_day', date: addDays(MONDAY, 1) }, c)).toMatchObject({ ok: true, change: 'Tue: back to the planned brisk walk (checked again)' });
+    expect(checkChatAction({ type: 'restore_day', date: MONDAY }, c).ok).toBe(false); // nothing planned there
+    expect(checkChatAction({ type: 'restore_day', date: addDays(MONDAY, 1) }, { ...c, dayGoalKinds: { [addDays(MONDAY, 1)]: 'brisk_walk' } }).ok).toBe(false);
+  });
+
   it('records a period start (today or the last 10 days), once', () => {
     expect(checkChatAction({ type: 'period_started', date: WED }, ctx)).toMatchObject({ ok: true, change: 'Period started today: light week' });
     expect(checkChatAction({ type: 'period_started', date: MONDAY }, ctx)).toMatchObject({ ok: true, change: 'Period started Mon: light week' });
