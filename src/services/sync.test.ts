@@ -292,8 +292,8 @@ describe('refresh', () => {
       await migrate(db);
       const snap = await refresh(db, sourceOf(history), s, { now: at(MON, 9) });
       expect(snap.week.volume.km).toBe(24);
-      expect(snap.week).toMatchObject({ doneKm: 0, leftKm: 24, lastWeekKm: 24 });
-      expect(snap.todayNotes.join(' ')).toContain('This week: 24 km');
+      expect(snap.week).toMatchObject({ doneKm: 0, leftKm: 21.8, lastWeekKm: 24 }); // a challenge week: 4 km × 1.25 = 5 km, not 30% (7.2)
+      expect(snap.todayNotes.join(' ')).toContain('Starts from your typical week: 24 km');
     });
 
     it('a lighter week you accepted from the coach survives Monday’s recompute', async () => {

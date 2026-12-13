@@ -13,7 +13,16 @@ import type { Activity, DateKey, GoalEvent, Settings } from './types';
 export const LONG_SHARE = 0.3;
 /** Weekly long walk: 10% over your usual longest walk (up to the 30% share)… */
 export const LONG_STEP = 1.1;
-/** …and never under 15% of the week. The full 30% share is the monthly challenge. */
+/** The monthly challenge: 25% over your usual longest walk (at most 30% of the week). */
+export const CHALLENGE_STEP = 1.25;
+
+/** The long walk's km: weekly 10% over your usual longest walk, the challenge 25%, never under 15% of the week nor over 30%. */
+export function cappedLongKm(weekKm: number, usualKm: number | null, challenge: boolean): number {
+  const full = weekKm * LONG_SHARE;
+  if (usualKm == null) return full;
+  return Math.min(full, Math.max(usualKm * (challenge ? CHALLENGE_STEP : LONG_STEP), weekKm * LONG_MIN_SHARE));
+}
+/** …and never under 15% of the week. The monthly challenge: 25% over it (CHALLENGE_STEP). */
 export const LONG_MIN_SHARE = 0.15;
 /** Weeks looked at for your usual longest walk. */
 const LONG_LOOKBACK_WEEKS = 6;
@@ -317,10 +326,8 @@ export function weekSplit(
   const trekKm = sessions.trekDays && event ? event.km : 0;
   const fullLongKm = sessions.long ? (volume.eventWeek && event ? event.km : volume.km * LONG_SHARE) : 0;
   let longKm = fullLongKm;
-  const capped = long && !long.challenge && long.usualKm != null && !volume.eventWeek && !volume.backToBack && !volume.preEvent;
-  if (sessions.long && capped) {
-    longKm = Math.min(longKm, Math.max(long.usualKm! * LONG_STEP, volume.km * LONG_MIN_SHARE));
-  }
+  const capped = long && long.usualKm != null && !volume.eventWeek && !volume.backToBack && !volume.preEvent;
+  if (sessions.long && capped) longKm = Math.min(longKm, cappedLongKm(volume.km, long.usualKm, long.challenge));
   const briskKm = sessions.brisk ? volume.km * BRISK_SHARE : 0;
   const b2bKm = sessions.backToBack ? volume.km * B2B_SHARE : 0;
   const keyDays = (sessions.long ? 1 : 0) + (sessions.brisk ? 1 : 0) + (sessions.backToBack ? 1 : 0) + sessions.trekDays;

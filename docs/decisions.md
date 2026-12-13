@@ -2,6 +2,16 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-13: the challenge is 25% over your usual longest walk
+
+The challenge asked 12.9 km (30% of the week) when the last long walk was about 7; the owner did 8 and felt that was enough.
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Size | 1.25 × your usual longest walk (the weekly long walk is 1.1×), never under 15% nor over 30% of the week. Without walk history: 30% as before | `CHALLENGE_STEP`, `cappedLongKm` in `src/domain/volume.ts` |
+| The week | The km the challenge no longer asks for come off the week (like the weekly long walk), not onto other days | `weekSplit` |
+| Today | PLAN_VERSION 17: today's challenge goal (not done) is remade at the new size | |
+
 ## 2026-12-13: do the challenge on any day of its week; all-day shifts on the right day
 
 The owner asked the coach to do this month's 🏆 today (Sunday); it couldn't (the brisk walk was on today, and it only moved the challenge between weeks), and it thought Sunday was a work day.

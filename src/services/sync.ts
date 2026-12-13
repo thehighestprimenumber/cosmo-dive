@@ -43,7 +43,7 @@ import { weatherSuggestions, type DayForecast, type WeatherSuggestion } from '..
 import { hardestIn, sessionToRate } from '../domain/effort';
 import { type StrengthTarget, bigDay, FOCUS_NAME, STRENGTH_XP, strengthDaysIn, strengthDone, strengthDoneDays, strengthFor } from '../domain/strength';
 import { upcomingChallenges, type UpcomingChallenge } from '../domain/challenge';
-import { CHALLENGE_MOVE_WEEKS, LONG_SHARE, challengeWeekOf, isChallengeWeek, planVolume, upcomingChallenge, rebalancedDayKm, recentWeeksKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from '../domain/volume';
+import { CHALLENGE_MOVE_WEEKS, cappedLongKm, challengeWeekOf, isChallengeWeek, planVolume, upcomingChallenge, rebalancedDayKm, recentWeeksKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from '../domain/volume';
 import { generateKeySession } from '../domain/sessions';
 import { withCoachFactor } from '../domain/coach';
 import { coachRestNotes, recoveryAfter } from '../domain/recovery';
@@ -464,7 +464,7 @@ export async function refresh(
       return {
         challenge: true,
         notes: [
-          `🏆 Monthly challenge: the month’s big walk (the full 30% of the week). Worth 30 XP.${cycle ? ' Placed in the high-energy part of your cycle.' : ''}`,
+          `🏆 Monthly challenge: the month’s big walk (25% over your usual longest walk). Worth 30 XP.${cycle ? ' Placed in the high-energy part of your cycle.' : ''}`,
         ],
       };
     }
@@ -737,7 +737,7 @@ export async function refresh(
         plans: [plan, nextPlan]
           .filter((p): p is WeekPlan => !!p?.volume)
           .map((p) => ({ plan: p, challengeKm: splitOf(p).longKm })),
-        estimateKm: (plan.volume?.km ?? 0) * LONG_SHARE,
+        estimateKm: cappedLongKm(plan.volume?.km ?? 0, usualLongKm(activities, plan.week), true),
         paceSPerM: walkingPace(activities) ?? DEFAULT_PACE_S_PER_M,
         doneWeeks: [...new Set(history.filter((h) => h.meta?.challenge && h.done).map((h) => mondayOf(h.date)))],
       }),
