@@ -45,6 +45,28 @@ describe('chat proposals', () => {
     expect(checkChatAction({ type: 'move_challenge', month: '', from: '', to: NEXT }, ctx).ok).toBe(false); // no challenge known
   });
 
+  it('a session can go to a day another one is on (that one moves on or is skipped), and a skipped one can come back', () => {
+    const sun = addDays(MONDAY, 6);
+    const p: WeekPlan = {
+      ...plan,
+      sessions: [
+        { id: 'brisk', kind: 'brisk_walk', day: sun, plannedDay: addDays(MONDAY, 1) },
+        { id: 'long', kind: 'long_walk', day: addDays(MONDAY, 5), plannedDay: addDays(MONDAY, 5), dropped: true },
+      ],
+    };
+    const c = { ...ctx, today: sun, plan: p };
+    expect(checkChatAction({ type: 'move_session', week: MONDAY, sessionId: 'long', to: sun }, c)).toMatchObject({
+      ok: true,
+      change: 'Long walk: back on Sun (brisk walk → skipped this week)',
+    });
+    expect(checkChatAction({ type: 'move_session', week: MONDAY, sessionId: 'long', to: sun }, { ...c, todayDone: true }).ok).toBe(false);
+    const mid = { ...ctx, plan: { ...plan, sessions: [{ ...plan.sessions[0], day: addDays(MONDAY, 3) }, plan.sessions[1]] } };
+    expect(checkChatAction({ type: 'move_session', week: MONDAY, sessionId: 'long', to: addDays(MONDAY, 3) }, mid)).toMatchObject({
+      ok: true,
+      change: 'Long walk: Sat → Thu (brisk walk → Fri)',
+    });
+  });
+
   it('rest today and another goal type today, only while today isn’t done', () => {
     expect(checkChatAction({ type: 'rest_today', date: WED }, ctx)).toMatchObject({ ok: true, change: 'Today: rest day 🛌' });
     expect(checkChatAction({ type: 'rest_today', date: WED }, { ...ctx, todayDone: true }).ok).toBe(false);

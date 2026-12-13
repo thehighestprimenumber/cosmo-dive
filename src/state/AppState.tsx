@@ -2,7 +2,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState as RNAppState } from 'react-native';
 import { loadSettings, loadWeekPlan, saveSettings, saveWeekPlan } from '../data/db';
-import { moveSession, normalizePlan } from '../domain/plan';
+import { placeSession, normalizePlan } from '../domain/plan';
 import { toDateKey } from '../domain/dates';
 import type { DateKey, RegularKind, Settings } from '../domain/types';
 import { scheduleMorning, setupNotifications } from '../services/notifications';
@@ -127,8 +127,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const plan = normalizePlan(saved);
       const today = toDateKey(new Date());
       const todayDone = !!snapshotRef.current?.todayProgress?.done;
-      const next = moveSession(plan, id, to, today, todayDone, true);
-      if (next === plan) return;
+      const r = placeSession(plan, id, to, today, todayDone);
+      if (!r) return;
+      const next = r.plan;
       await saveWeekPlan(db, next);
       // If today's goal no longer matches the plan, sync replaces it (unless already done).
       await doRefresh();

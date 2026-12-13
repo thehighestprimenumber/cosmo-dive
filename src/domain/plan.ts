@@ -256,3 +256,32 @@ export function switchedAway(
 export function restoreSession(plan: WeekPlan, id: string, date: DateKey): WeekPlan {
   return { ...plan, sessions: plan.sessions.map((x) => (x.id === id ? { ...x, day: date, dropped: false, pinned: true } : x)) };
 }
+
+/**
+ * Put a key session on a day of its week (from today on), even one another
+ * session is on: that one moves to the next free day, or is dropped when the
+ * week has none. A session dropped earlier (never done) can come back too.
+ */
+export function placeSession(
+  plan: WeekPlan,
+  id: string,
+  to: DateKey,
+  today: DateKey,
+  todayDone: boolean,
+): { plan: WeekPlan; from: DateKey; bumped?: { id: string; kind: SessionKind; to: DateKey | null } } | null {
+  const s = sessionById(plan, id);
+  if (!s || !isMovable(s)) return null;
+  if (!s.dropped && (s.day === to || s.day < today)) return null;
+  if (to < plan.week || to > addDays(plan.week, 6) || to < today || (to === today && todayDone)) return null;
+  const other = plan.sessions.find((x) => x.id !== id && !x.dropped && x.day === to);
+  if (other && !isMovable(other)) return null;
+  let next: WeekPlan = { ...plan, sessions: plan.sessions.map((x) => (x.id === id ? { ...x, day: to, dropped: false, pinned: true } : x)) };
+  let bumped: { id: string; kind: SessionKind; to: DateKey | null } | undefined;
+  if (other) {
+    const free = freeDays(next, today, todayDone, other.id).filter((d) => d !== to);
+    const dest = free.find((d) => d > to) ?? free[0] ?? null;
+    next = dest ? { ...next, sessions: next.sessions.map((x) => (x.id === other.id ? { ...x, day: dest } : x)) } : dropSession(next, other.id);
+    bumped = { id: other.id, kind: other.kind, to: dest };
+  }
+  return { plan: next, from: s.day, ...(bumped ? { bumped } : {}) };
+}

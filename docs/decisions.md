@@ -2,6 +2,17 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-13: do the challenge on any day of its week; all-day shifts on the right day
+
+The owner asked the coach to do this month's 🏆 today (Sunday); it couldn't (the brisk walk was on today, and it only moved the challenge between weeks), and it thought Sunday was a work day.
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Occupied days | A key session can go to a day another session is on: that one moves to the next free day (after it if possible), or is skipped this week. Coach (`move_session`) and Week tab ("Move" chips show ⇄) | `placeSession` in `src/domain/plan.ts` |
+| Skipped sessions | Can come back: Week tab "Do it today/…", or the coach (it now sees them, `skipped: true`) | Never one whose day passed without being skipped |
+| Challenge on another day | Move the long walk within the week: it stays the challenge | Prompt says so |
+| All-day shifts | Android stores all-day events at UTC midnight; read in Argentina that's 21:00 the day before, so the day before was a work day. Now the UTC date is used | `busyDaysFrom` in `src/domain/shifts.ts` |
+
 ## 2026-12-11: undo a goal type picked by mistake, even once done
 
 The owner switched a brisk walk day to "Distance" by mistake; the 3 km goal completed and the brisk walk moved on.

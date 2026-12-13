@@ -1,6 +1,6 @@
 import { addDays, daysBetween } from './dates';
 import { formatValue, goalTitle } from './format';
-import { freeDays, isMovable, sessionById, type SessionKind, type WeekPlan } from './plan';
+import { freeDays, isMovable, placeSession, sessionById, type SessionKind, type WeekPlan } from './plan';
 import type { DateKey, DayStatus, GoalEvent, GoalMeta, GoalSpec, Settings } from './types';
 import { MAX_GROWTH, type WeekVolume } from './volume';
 
@@ -260,14 +260,8 @@ export function applyProposal(
 ): { plan: WeekPlan; from?: DateKey } | null {
   const a = p.action;
   if (a.type === 'move_session') {
-    const s = sessionById(plan, a.sessionId);
-    if (!s || !isMovable(s)) return null;
-    const firstDay = today > plan.week ? today : plan.week;
-    if (!freeDays(plan, firstDay, firstDay === today && todayDone, s.id).includes(a.to)) return null;
-    return {
-      plan: { ...plan, sessions: plan.sessions.map((x) => (x.id === s.id ? { ...x, day: a.to, dropped: false, pinned: true } : x)) },
-      from: s.day,
-    };
+    const r = placeSession(plan, a.sessionId, a.to, today, todayDone);
+    return r ? { plan: r.plan, from: r.from } : null;
   }
   if (!plan.volume || plan.coach?.factor) return null; // one week change per week
   return { plan: { ...plan, coach: { factor: a.factor }, volume: withCoachFactor(plan.volume, a.factor) } };

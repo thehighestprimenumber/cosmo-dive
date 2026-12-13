@@ -25,6 +25,14 @@ describe('work days from the calendar', () => {
   });
 });
 
+describe('all-day shifts from an Android calendar (stored at UTC midnight)', () => {
+  it('mark their own day, not the day before (in Argentina, UTC−3)', () => {
+    const mon = '2026-12-14';
+    const busy = busyDaysFrom([{ start: new Date(`${mon}T00:00:00Z`), end: new Date('2026-12-15T00:00:00Z'), allDay: true }], '2026-12-07', '2026-12-20');
+    expect(busy).toEqual([mon]); // not Sunday the 13th
+  });
+});
+
 describe('key sessions and work days', () => {
   it('a new plan avoids work days', () => {
     const sat = addDays(MON, 5);

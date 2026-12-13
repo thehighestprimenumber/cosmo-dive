@@ -16,10 +16,13 @@ export function busyDaysFrom(events: CalendarEvent[], from: DateKey, to: DateKey
   for (const e of events) {
     if (!(e.end > e.start)) continue;
     if (e.allDay) {
-      // All-day events end at midnight after their last day (in the calendar's day terms).
-      for (let d = toDateKey(e.start.getTime()); d < toDateKey(e.end.getTime()) || d === toDateKey(e.start.getTime()); d = addDays(d, 1)) {
-        busy.add(d);
-      }
+      // All-day events end at midnight after their last day (in the calendar's day terms). Android
+      // stores them at UTC midnight: read in Argentina (UTC−3) that's 21:00 the day before, which
+      // made the day before a work day. Use the UTC date when the time is UTC midnight.
+      const day = (t: Date) => (t.getUTCHours() === 0 && t.getUTCMinutes() === 0 ? t.toISOString().slice(0, 10) : toDateKey(t.getTime()));
+      const first = day(e.start);
+      const end = day(e.end);
+      for (let d = first; d < end || d === first; d = addDays(d, 1)) busy.add(d);
       continue;
     }
     for (let d = toDateKey(e.start.getTime()); d <= toDateKey(e.end.getTime() - 1); d = addDays(d, 1)) {

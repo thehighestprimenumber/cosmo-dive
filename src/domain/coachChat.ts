@@ -2,7 +2,7 @@ import { checkAction, type CoachAction, type ProposalStatus } from './coach';
 import { addDays, daysBetween, mondayOf } from './dates';
 import { CHALLENGE_MOVE_WEEKS } from './volume';
 import { formatValue, goalTitle } from './format';
-import { freeDays, isMovable, sessionById, RESTORE_DAYS, sessionOn, switchedAway, type SessionKind, type WeekPlan } from './plan';
+import { isMovable, placeSession, sessionById, RESTORE_DAYS, sessionOn, switchedAway, type SessionKind, type WeekPlan } from './plan';
 import type { DateKey, DayStatus, GoalEvent, GoalMeta, GoalSpec, Progress, RegularKind, Settings } from './types';
 import { MIN_FACTOR } from './coach';
 
@@ -125,9 +125,14 @@ const weekView = (p: WeekPlan, today: DateKey, share: boolean) => {
               ? 'back_to_back'
               : 'normal',
     alreadyChangedByCoach: !!p.coach,
-    sessions: p.sessions
-      .filter((s) => !s.dropped)
-      .map((s) => ({ id: s.id, kind: s.kind, day: s.day, weekday: weekdayOf(s.day), movable: isMovable(s) && s.day >= today })),
+    sessions: p.sessions.map((s) => ({
+      id: s.id,
+      kind: s.kind,
+      day: s.day,
+      weekday: weekdayOf(s.day),
+      ...(s.dropped ? { skipped: true } : {}),
+      movable: isMovable(s) && (s.dropped || s.day >= today),
+    })),
     freeDays: Array.from({ length: 7 }, (_, i) => addDays(p.week, i)).filter(
       (d) => d >= today && !p.sessions.some((s) => s.day === d && !s.dropped),
     ),
@@ -275,13 +280,14 @@ export function checkChatAction(a: ChatAction, c: ChatCheckContext): ChatChecked
       const plan = a.week === c.plan.week ? c.plan : a.week === c.nextPlan?.week ? c.nextPlan : null;
       if (!plan) return { ok: false, why: 'not this week or next' };
       const s = sessionById(plan, a.sessionId);
-      if (!s || s.dropped || !isMovable(s) || s.day === a.to) return { ok: false, why: 'can’t move that session' };
-      const firstDay = plan.week > c.today ? plan.week : c.today;
-      if (s.day < c.today) return { ok: false, why: 'that session’s day has passed' };
-      if (!freeDays(plan, firstDay, firstDay === c.today && c.todayDone, s.id).includes(a.to)) {
-        return { ok: false, why: 'that day isn’t free' };
-      }
-      return { ok: true, action: a, change: `${SESSION_NAME[s.kind]}: ${weekdayOf(s.day)} → ${weekdayOf(a.to)}` };
+      if (!s || !isMovable(s)) return { ok: false, why: 'can’t move that session' };
+      if (!s.dropped && s.day < c.today) return { ok: false, why: 'that session’s day has passed' };
+      const r = placeSession(plan, s.id, a.to, c.today, c.todayDone);
+      if (!r) return { ok: false, why: a.to < c.today ? 'that day has passed' : 'can’t put it on that day' };
+      const bump = r.bumped
+        ? ` (${SESSION_NAME[r.bumped.kind].toLowerCase()} → ${r.bumped.to ? weekdayOf(r.bumped.to) : 'skipped this week'})`
+        : '';
+      return { ok: true, action: a, change: `${SESSION_NAME[s.kind]}: ${s.dropped ? 'back on' : `${weekdayOf(s.day)} →`} ${weekdayOf(a.to)}${bump}` };
     }
     case 'scale_week': {
       if (a.week === c.nextPlan?.week) {

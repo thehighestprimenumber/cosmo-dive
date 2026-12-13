@@ -6,7 +6,7 @@ import { addDays, daysBetween } from '../../domain/dates';
 import { briskSeconds, formatMinutes, formatValue, walkMeters, goalEmoji, goalTitle } from '../../domain/format';
 import { addEventWithForm } from '../../services/calendar';
 import type { UpcomingChallenge } from '../../domain/challenge';
-import { freeDays, isMovable, RESTORE_DAYS, sessionOn, switchedAway, type KeySession, type SessionKind, type WeekPlan } from '../../domain/plan';
+import { isMovable, placeSession, RESTORE_DAYS, sessionOn, switchedAway, type KeySession, type SessionKind, type WeekPlan } from '../../domain/plan';
 import type { DateKey, GoalEvent } from '../../domain/types';
 import { sourceFor } from '../../sources';
 import { useApp } from '../../state/AppState';
@@ -261,8 +261,8 @@ function WeekList({ plan }: { plan: WeekPlan }) {
             </View>
             {session && moving === session.id && (
               <View style={[styles.chips, { marginTop: 8 }]}>
-                {freeDays(plan, today, todayDone, session.id)
-                  .filter((x) => x !== d)
+                {Array.from({ length: 7 }, (_, k) => addDays(plan.week, k))
+                  .filter((x) => x !== d && !!placeSession(plan, session.id, x, today, todayDone))
                   .map((x) => (
                     <Pressable
                       key={x}
@@ -273,7 +273,10 @@ function WeekList({ plan }: { plan: WeekPlan }) {
                         await moveKeySession(plan.week, session.id, x);
                       }}
                     >
-                      <Text style={styles.chipText}>{x === today ? 'Today' : dayName(x)}</Text>
+                      <Text style={styles.chipText}>
+                        {x === today ? 'Today' : dayName(x)}
+                        {sessionOn(plan, x) ? ' ⇄' : ''}
+                      </Text>
                     </Pressable>
                   ))}
               </View>
@@ -284,6 +287,13 @@ function WeekList({ plan }: { plan: WeekPlan }) {
       {dropped.map((s) => (
         <Text key={s.id} style={[styles.hint, { marginTop: 8 }]}>
           {SESSION_LABEL[s.kind]} skipped this week: no free day was left.
+          {Array.from({ length: 7 }, (_, k) => addDays(plan.week, k))
+            .filter((x) => !!placeSession(plan, s.id, x, today, todayDone))
+            .map((x) => (
+              <Text key={x} style={{ color: colors.accent, fontWeight: '700' }} onPress={() => void moveKeySession(plan.week, s.id, x)}>
+                {'  '}Do it {x === today ? 'today' : dayName(x)}
+              </Text>
+            ))}
         </Text>
       ))}
     </Card>
