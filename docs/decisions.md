@@ -4,7 +4,7 @@ Product decisions made while the owner was away, so they can be reviewed and cha
 
 ## 2026-12-14: see why a day is a work day, and say it isn't
 
-The owner says the app keeps thinking she has a shift on days her (single) shift calendar is empty. The calendar query does filter to the picked calendar; the cause couldn't be found from here, so the app now shows it and lets her override it.
+The owner says the app keeps thinking there's a shift on days the (single) shift calendar is empty. The calendar query does filter to the picked calendar; the cause couldn't be found from here, so the app now shows it and lets the owner override it.
 
 | Topic | Decision | Why / how to change |
 |---|---|---|
