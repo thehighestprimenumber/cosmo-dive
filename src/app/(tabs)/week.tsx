@@ -222,6 +222,35 @@ function WeekList({ plan }: { plan: WeekPlan }) {
                 ) : (
                   <Text style={styles.muted}>{isFuture ? 'Daily goal, set on the day' : '—'}</Text>
                 )}
+                {snapshot.busyWhy[d] && d >= today ? (
+                  snapshot.busyDays.includes(d) ? (
+                    <Text style={styles.hint}>
+                      💼 Work day: {snapshot.busyWhy[d].join(', ') || 'from your calendar'}.{' '}
+                      <Text
+                        style={{ color: colors.accent, fontWeight: '700' }}
+                        onPress={async () => {
+                          await updateSettings({ notWorkDays: [...(settings?.notWorkDays ?? []), d].filter((x) => x >= addDays(today, -14)) });
+                          await refresh({ regenerateToday: d === today });
+                        }}
+                      >
+                        Not a work day
+                      </Text>
+                    </Text>
+                  ) : (
+                    <Text style={styles.hint}>
+                      You said it isn’t a work day.{' '}
+                      <Text
+                        style={{ color: colors.accent, fontWeight: '700' }}
+                        onPress={async () => {
+                          await updateSettings({ notWorkDays: (settings?.notWorkDays ?? []).filter((x) => x !== d) });
+                          await refresh({ regenerateToday: d === today });
+                        }}
+                      >
+                        Undo
+                      </Text>
+                    </Text>
+                  )
+                ) : null}
                 {(() => {
                   const away = d <= today && d >= addDays(today, -RESTORE_DAYS) ? switchedAway(plan, d, { kind: view?.goal?.kind, switchedFrom: view?.meta?.switchedFrom }) : null;
                   if (!away) return null;

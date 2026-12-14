@@ -1,9 +1,13 @@
 import * as Calendar from 'expo-calendar';
-import { busyDaysFrom } from '../domain/shifts';
+import { busyDaysWhy } from '../domain/shifts';
 import type { DateKey, Settings } from '../domain/types';
 
 /** Reads work days from the calendars you picked in Settings. */
-export type WorkCalendar = { busyDays(from: DateKey, to: DateKey): Promise<DateKey[]> };
+export type WorkCalendar = {
+  busyDays(from: DateKey, to: DateKey): Promise<DateKey[]>;
+  /** The same days, each with the events that made it a work day. */
+  busyWhy?(from: DateKey, to: DateKey): Promise<Record<DateKey, string[]>>;
+};
 
 export async function hasCalendarAccess(): Promise<boolean> {
   return (await Calendar.getCalendarPermissions().catch(() => null))?.granted ?? false;
@@ -21,17 +25,21 @@ export async function listCalendars(): Promise<{ id: string; title: string; colo
 /** Null when no calendars are picked or access is off: then nothing changes. */
 export function workCalendarFor(settings: Settings): WorkCalendar | null {
   if (!settings.workCalendars.length) return null;
+  const why = async (from: DateKey, to: DateKey): Promise<Record<DateKey, string[]>> => {
+    if (!(await hasCalendarAccess())) return {};
+    const start = new Date(from + 'T00:00:00');
+    const end = new Date(to + 'T23:59:59');
+    const events = await Calendar.listEvents(settings.workCalendars, start, end);
+    return busyDaysWhy(
+      events.map((e) => ({ start: new Date(e.startDate!), end: new Date(e.endDate!), allDay: !!e.allDay, title: e.title ?? undefined })),
+      from,
+      to,
+    );
+  };
   return {
+    busyWhy: why,
     async busyDays(from, to) {
-      if (!(await hasCalendarAccess())) return [];
-      const start = new Date(from + 'T00:00:00');
-      const end = new Date(to + 'T23:59:59');
-      const events = await Calendar.listEvents(settings.workCalendars, start, end);
-      return busyDaysFrom(
-        events.map((e) => ({ start: new Date(e.startDate), end: new Date(e.endDate), allDay: !!e.allDay })),
-        from,
-        to,
-      );
+      return Object.keys(await why(from, to)).sort();
     },
   };
 }

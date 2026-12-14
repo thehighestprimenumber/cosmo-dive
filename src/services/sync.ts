@@ -125,6 +125,8 @@ export type Snapshot = {
   };
   /** Work days from your calendar, this week and next. */
   busyDays: DateKey[];
+  /** Why each work day is one: the calendar events (title, time). */
+  busyWhy: Record<DateKey, string[]>;
   /** Key sessions this sync moved off a work day. */
   shiftMoves: ShiftMove[];
   /** The forecast (if you set your town) and walks worth moving because of it. */
@@ -310,9 +312,16 @@ export async function refresh(
   // Ticked, from the watch, or a strength workout in Health Connect.
   const strengthDays = strengthDoneDays(strengthTicks, activities);
   // Work days from your calendar, this week and next.
-  const busy = opts.calendar
-    ? await opts.calendar.busyDays(thisMonday, addDays(thisMonday, 13)).catch(() => [] as DateKey[])
-    : [];
+  const busyWhy: Record<DateKey, string[]> = opts.calendar?.busyWhy
+    ? await opts.calendar.busyWhy(thisMonday, addDays(thisMonday, 13)).catch(() => ({}))
+    : {};
+  const notWork = new Set(settings.notWorkDays ?? []);
+  const busy = (opts.calendar
+    ? opts.calendar.busyWhy
+      ? Object.keys(busyWhy).sort()
+      : await opts.calendar.busyDays(thisMonday, addDays(thisMonday, 13)).catch(() => [] as DateKey[])
+    : []
+  ).filter((d) => !notWork.has(d));
   const forecast = opts.weather ? await opts.weather.forecast().catch(() => [] as DayForecast[]) : [];
   const strengthTotal = (await db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM extras WHERE kind = 'strength'"))?.n ?? 0;
 
@@ -772,6 +781,7 @@ export async function refresh(
       };
     })(),
     busyDays: busy,
+    busyWhy,
     shiftMoves,
     weather: {
       forecast: forecast.filter((f) => f.date >= today),

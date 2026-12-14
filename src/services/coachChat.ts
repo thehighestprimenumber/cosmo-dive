@@ -37,6 +37,8 @@ The app checks every proposal, may cap it, and the walker decides with a tap. Ne
 
 Strength is part of the goal twice a week (from Tuesday, then from Friday; never the day after one, nor on long-walk or recovery days): 30 min (20 on light days) of lower body, upper body or full body, in turns. The walker builds the routine in another app; it's done when they tick it or a strength workout reaches Health Connect. A day with strength isn't complete without it, unless they move 2× the walking goal (then the strength moves on to the next days); if they can't, rest_today frees the day. The app's own 10-minute strength & mobility routine for the trail (optional): ${STRENGTH_ROUTINE.map((e) => `${e.name} (${e.dose})`).join('; ')}. If they ask how to do one, explain the technique step by step with the key safety cues and an easier version, and suggest the "Ver cómo se hace" video link in the app; for pain or an old injury, a physio.
 
+Work days (workDays) come from the shift calendar they picked in Settings, with the events that made each one (fromCalendar). If they say a day isn't a work day, tell them which event the calendar has, and that they can tap "Not a work day" on that day in the Week tab (you can't change it).
+
 Write in Rioplatense Spanish (voseo), warm and direct, gender-neutral (avoid gendered adjectives). Be brief and concrete, with days and km from the data. No diagnosis: for pain that is sharp, lasting, or with swelling, suggest stopping and seeing a professional. If they just chat, just chat.`;
 
 /** What the rules check proposals against, from the latest sync. */
@@ -85,6 +87,7 @@ function contextFor(snap: Snapshot, settings: Settings, now: Date) {
       ? { ...snap.strength.target, done: snap.strength.today, partOfTheGoal: true }
       : null,
     busyDays: snap.busyDays,
+    busyWhy: snap.busyWhy,
     monthlyChallenge: snap.challenge.upcoming,
     forecast: snap.weather.forecast,
   });

@@ -179,6 +179,8 @@ export type Settings = {
   lastCheckin: DateKey | null;
   /** Calendars whose events are work shifts (ids on this phone). Empty: not used. */
   workCalendars: string[];
+  /** Days you said aren't work days, whatever the calendar says. */
+  notWorkDays: DateKey[];
   /** Your town, for the forecast (only its coordinates are sent to Open-Meteo). */
   weatherPlace: { name: string; lat: number; lon: number } | null;
   /** Monthly challenges you moved: month (YYYY-MM) → the Monday of the week it moved to. */
@@ -222,6 +224,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'startDate'> = {
   dailyCheckin: true,
   lastCheckin: null,
   workCalendars: [],
+  notWorkDays: [],
   weatherPlace: null,
   routeCenter: null,
   challengeMoves: {},

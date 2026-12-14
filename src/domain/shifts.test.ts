@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from './dates';
 import { avoidBusyDays, moveSession, planWeek, type WeekPlan } from './plan';
-import { busyDaysFrom } from './shifts';
+import { busyDaysFrom, busyDaysWhy } from './shifts';
 import { DEFAULT_SETTINGS } from './types';
 
 const MON = '2026-11-23';
@@ -30,6 +30,20 @@ describe('all-day shifts from an Android calendar (stored at UTC midnight)', () 
     const mon = '2026-12-14';
     const busy = busyDaysFrom([{ start: new Date(`${mon}T00:00:00Z`), end: new Date('2026-12-15T00:00:00Z'), allDay: true }], '2026-12-07', '2026-12-20');
     expect(busy).toEqual([mon]); // not Sunday the 13th
+  });
+});
+
+describe('why a day is a work day', () => {
+  it('lists the events behind it, an overnight shift on both days', () => {
+    const why = busyDaysWhy(
+      [
+        { start: t(MON, 20), end: t(addDays(MON, 1), 8), allDay: false, title: 'Guardia' },
+        { start: t(addDays(MON, 2), 9), end: t(addDays(MON, 2), 11), allDay: false, title: 'Dentista' },
+      ],
+      MON,
+      addDays(MON, 6),
+    );
+    expect(why).toEqual({ [addDays(MON, 1)]: ['Guardia (from the day before–08:00)'] }); // Monday: only 4 h
   });
 });
 

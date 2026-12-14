@@ -375,6 +375,20 @@ describe('refresh', () => {
       expect(again.days.get(day)?.goal?.kind).toBe('brisk_walk');
     });
 
+    it('a day you said isn’t a work day isn’t one, whatever the calendar says; the reasons are shown', async () => {
+      const db = fakeDb();
+      await migrate(db);
+      const calendar = { busyDays: async () => [MON], busyWhy: async () => ({ [MON]: ['Guardia (08:00–20:00)'] }) };
+      const snap = await refresh(db, sourceOf(history), s, { now: at(MON, 9), calendar });
+      expect(snap.busyDays).toEqual([MON]);
+      expect(snap.busyWhy[MON]).toEqual(['Guardia (08:00–20:00)']);
+      const db2 = fakeDb();
+      await migrate(db2);
+      const free = await refresh(db2, sourceOf(history), { ...s, notWorkDays: [MON] }, { now: at(MON, 9), calendar });
+      expect(free.busyDays).toEqual([]);
+      expect(free.todayNotes.join(' ')).not.toContain('Work day');
+    });
+
     it('work days from the calendar: the long walk moves off them, a regular goal is lighter', async () => {
       const db = fakeDb();
       await migrate(db);

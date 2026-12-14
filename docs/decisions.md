@@ -2,6 +2,16 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-14: see why a day is a work day, and say it isn't
+
+The owner says the app keeps thinking she has a shift on days her (single) shift calendar is empty. The calendar query does filter to the picked calendar; the cause couldn't be found from here, so the app now shows it and lets her override it.
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Why | Week tab, under each upcoming 💼 day: the events behind it (title and time; "from the day before" for an overnight shift). The coach sees them too | `busyDaysWhy` in `src/domain/shifts.ts`, `snapshot.busyWhy` |
+| Override | "Not a work day" on that day (undo: "Undo"). Kept for 2 weeks | `settings.notWorkDays`, filtered in `refresh` |
+| Stale calendars | A picked calendar no longer on the phone shows in Settings (in orange) so it can be switched off | Calendar ids can change when an account is re-added |
+
 ## 2026-12-13: the challenge is 25% over your usual longest walk
 
 The challenge asked 12.9 km (30% of the week) when the last long walk was about 7; the owner did 8 and felt that was enough.

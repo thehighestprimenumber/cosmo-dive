@@ -100,6 +100,7 @@ export type ChatContextInput = {
   strengthToday?: { focus: string; minutes: number; done: boolean; partOfTheGoal: boolean } | null;
   /** Work days from your calendar (this week and next). */
   busyDays?: DateKey[];
+  busyWhy?: Record<DateKey, string[]>;
   /** The 🏆 monthly challenge that's coming (or this week's). */
   monthlyChallenge?: { month: string; week: DateKey; done: boolean };
   /** The next days' forecast, if a town is set. */
@@ -176,7 +177,7 @@ export function buildChatContext(i: ChatContextInput) {
     recentWeeksKm: i.recentWeeksKm,
     strengthSessionsThisWeek: i.strengthThisWeek ?? 0,
     strengthToday: i.strengthToday ?? null,
-    workDays: (i.busyDays ?? []).filter((d) => d >= today),
+    workDays: (i.busyDays ?? []).filter((d) => d >= today).map((d) => ({ date: d, fromCalendar: i.busyWhy?.[d] ?? [] })),
     monthlyChallenge: i.monthlyChallenge ? { week: i.monthlyChallenge.week, done: i.monthlyChallenge.done } : null,
     forecast: (i.forecast ?? []).slice(0, 8),
     streak: i.streak,

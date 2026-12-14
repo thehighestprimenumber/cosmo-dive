@@ -16,6 +16,7 @@ import { hasCalendarAccess, listCalendars, requestCalendarAccess } from '../../s
 import { findPlaces, type Place } from '../../services/weather';
 import { chooseBackupFolder, runAutoBackup } from '../../services/autoBackup';
 import { Button, Card, Field, Label, RestPerWeekPicker, styles } from '../../ui/components';
+import { colors } from '../../ui/theme';
 
 export default function SettingsScreen() {
   const { settings } = useApp();
@@ -355,6 +356,15 @@ function WorkShifts({ settings }: { settings: Settings }) {
         ) : (
           <Text style={styles.hint}>No calendars found on this phone.</Text>
         ))}
+      {calendars &&
+        settings.workCalendars
+          .filter((id) => !calendars.some((c) => c.id === id))
+          .map((id) => (
+            <View key={id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+              <Text style={[styles.body, { flex: 1, color: colors.pending }]}>A calendar no longer on this phone (id {id})</Text>
+              <Switch value onValueChange={() => void toggle(id, false)} />
+            </View>
+          ))}
     </Card>
   );
 }
