@@ -9,11 +9,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 
 /** The pace guide screen: your pace over the last minute against today's brisk-walk target. */
@@ -35,29 +32,16 @@ class PaceActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(20, 32, 20, 40)
-            setBackgroundColor(Color.parseColor("#14110F"))
-        }
-        fun text(size: Float, color: String) = TextView(this).apply {
-            textSize = size
-            setTextColor(Color.parseColor(color))
-            gravity = Gravity.CENTER
-            setPadding(0, 4, 0, 4)
-            column.addView(this)
-        }
-        targetView = text(13f, "#A89C93")
-        paceView = text(34f, "#F7F1EC")
-        distanceView = text(14f, "#F7F1EC")
-        timeView = text(13f, "#A89C93")
-        button = Button(this).apply {
-            setOnClickListener { toggle() }
-            column.addView(this)
-        }
-        text(11f, "#A89C93").text = "Two long buzzes: speed up. One short: back on pace. Three: distance done. Record the walk in Samsung Health as usual."
-        setContentView(ScrollView(this).apply { addView(column) })
+        val (scroll, column) = WatchUi.screen(this)
+        fun text(size: Float, color: String, bold: Boolean = false) = WatchUi.text(this, column, size, color, bold)
+        targetView = text(13f, WatchUi.MUTED)
+        paceView = text(40f, WatchUi.TEXT, bold = true)
+        distanceView = text(15f, WatchUi.TEXT)
+        timeView = text(13f, WatchUi.MUTED)
+        button = WatchUi.pill(this, column).apply { setOnClickListener { toggle() } }
+        WatchUi.gap(this, column, 6f)
+        text(11f, WatchUi.MUTED).text = "Two long buzzes: speed up. One short: back on pace. Three: distance done. Record the walk in Samsung Health as usual."
+        setContentView(scroll)
     }
 
     override fun onResume() {
@@ -107,7 +91,7 @@ class PaceActivity : Activity() {
         if (running) {
             val pace = PaceGuideService.pace
             paceView.text = PaceCoach.format(pace)
-            paceView.setTextColor(Color.parseColor(if (pace == null) "#F7F1EC" else if (PaceGuideService.slow) "#FFB547" else "#3DBE6E"))
+            paceView.setTextColor(Color.parseColor(if (pace == null) WatchUi.TEXT else if (PaceGuideService.slow) WatchUi.WARN else WatchUi.DONE))
             val km = PaceGuideService.meters / 1000
             distanceView.text = goalMeters?.let { "%.2f of %.1f km".format(km, it / 1000.0) } ?: "%.2f km".format(km)
             val s = (SystemClock.elapsedRealtime() - PaceGuideService.startedAt) / 1000
@@ -115,7 +99,7 @@ class PaceActivity : Activity() {
             button.text = "■ Stop"
         } else {
             paceView.text = "--:--"
-            paceView.setTextColor(Color.parseColor("#F7F1EC"))
+            paceView.setTextColor(Color.parseColor(WatchUi.TEXT))
             distanceView.text = goalMeters?.let { "%.1f km at that pace".format(it / 1000.0) } ?: ""
             timeView.text = "Start when you start walking"
             button.text = "▶ Start"

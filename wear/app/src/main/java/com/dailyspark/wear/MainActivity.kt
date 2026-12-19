@@ -2,13 +2,7 @@ package com.dailyspark.wear
 
 import android.app.Activity
 import android.content.Intent
-import android.widget.Button
-import android.graphics.Color
 import android.os.Bundle
-import android.view.Gravity
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 
 /** Opened from the Tile: today's goal in more detail. */
 class MainActivity : Activity() {
@@ -24,44 +18,34 @@ class MainActivity : Activity() {
 
     private fun render() {
         val state = StateStore.load(this)
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(24, 36, 24, 48)
-            setBackgroundColor(Color.parseColor("#14110F"))
-        }
-        fun line(text: String, size: Float, color: String) {
-            column.addView(TextView(this).apply {
-                this.text = text
-                textSize = size
-                setTextColor(Color.parseColor(color))
-                gravity = Gravity.CENTER
-                setPadding(0, 6, 0, 6)
-            })
+        val (scroll, column) = WatchUi.screen(this)
+        fun line(text: String, size: Float, color: String, bold: Boolean = false) {
+            WatchUi.text(this, column, size, color, bold).text = text
         }
         if (state == null) {
-            line("🔥 Daily Spark", 16f, "#F7F1EC")
-            line("Open Daily Spark on your phone: your goal shows up here after its next sync.", 13f, "#A89C93")
+            line("🔥 Daily Spark", 17f, WatchUi.TEXT, bold = true)
+            line("Open Daily Spark on your phone: your goal shows up here after its next sync.", 13f, WatchUi.MUTED)
         } else {
-            line("🔥 ${state.streak}-day streak · ⭐ ${state.level}", 13f, "#A89C93")
-            line("${state.emoji} ${state.title}", 16f, "#F7F1EC")
-            line(if (state.done) "✅ ${state.detail}" else state.detail, 14f, if (state.done) "#3DBE6E" else "#F7F1EC")
-            state.climb?.let { line(it, 13f, "#A89C93") }
-            line(state.weekLine, 12f, "#A89C93")
-            if (state.isStale) line("From ${state.date}: open the phone app to update.", 12f, "#FFB547")
+            line("🔥 ${state.streak} · ⭐ ${state.level}", 13f, WatchUi.MUTED)
+            line("${state.emoji} ${state.title}", 17f, WatchUi.TEXT, bold = true)
+            line(if (state.done) "✅ ${state.detail}" else state.detail, 15f, if (state.done) WatchUi.DONE else WatchUi.TEXT)
+            state.climb?.let { line(it, 13f, WatchUi.MUTED) }
+            line(state.weekLine, 12f, WatchUi.MUTED)
+            if (state.isStale) line("From ${state.date}: open the phone app to update.", 12f, WatchUi.WARN)
+        }
+        WatchUi.gap(this, column, 4f)
+        // The pace guide: today's brisk walk target, or just your pace.
+        WatchUi.pill(this, column, primary = state?.paceTarget != null && !state.isStale).apply {
+            text = if (state?.paceTarget != null && !state.isStale) "⚡ Pace guide" else "Pace guide"
+            setOnClickListener { startActivity(Intent(this@MainActivity, PaceActivity::class.java)) }
         }
         // Guided strength & mobility (the routine comes from the phone).
         if (state != null && state.routine.isNotEmpty()) {
-            column.addView(Button(this).apply {
-                text = if (state.strengthDone) "🦵 Fuerza ✓ (hecha hoy)" else "🦵 Fuerza guiada · ${state.strengthThisWeek} de 2"
+            WatchUi.pill(this, column, primary = false).apply {
+                text = if (state.strengthDone) "🦵 Fuerza ✓" else "🦵 Fuerza · ${state.strengthThisWeek} de 2"
                 setOnClickListener { startActivity(Intent(this@MainActivity, StrengthActivity::class.java)) }
-            })
+            }
         }
-        // The pace guide: today's brisk walk target, or just your pace.
-        column.addView(Button(this).apply {
-            text = if (state?.paceTarget != null && !state.isStale) "⚡ Pace guide" else "Pace guide"
-            setOnClickListener { startActivity(Intent(this@MainActivity, PaceActivity::class.java)) }
-        })
-        setContentView(ScrollView(this).apply { addView(column) })
+        setContentView(scroll)
     }
 }

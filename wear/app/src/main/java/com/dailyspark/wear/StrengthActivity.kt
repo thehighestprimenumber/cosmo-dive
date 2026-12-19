@@ -2,16 +2,12 @@ package com.dailyspark.wear
 
 import android.app.Activity
 import android.content.Context
-import android.graphics.Color
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 
 /**
@@ -37,27 +33,17 @@ class StrengthActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         steps = StrengthPlan.steps(StateStore.load(this)?.routine ?: emptyList())
 
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(22, 30, 22, 40)
-            setBackgroundColor(Color.parseColor("#14110F"))
-        }
-        fun text(size: Float, color: String) = TextView(this).apply {
-            textSize = size
-            setTextColor(Color.parseColor(color))
-            gravity = Gravity.CENTER
-            setPadding(0, 3, 0, 3)
-            column.addView(this)
-        }
-        progress = text(11f, "#A89C93")
-        title = text(16f, "#F7F1EC")
-        dose = text(13f, "#F7F1EC")
-        clock = text(30f, "#FF7A1A")
-        main = Button(this).apply { column.addView(this) }
-        skip = Button(this).apply { column.addView(this) }
-        cue = text(11f, "#A89C93")
-        setContentView(ScrollView(this).apply { addView(column) })
+        val (scroll, column) = WatchUi.screen(this)
+        fun text(size: Float, color: String, bold: Boolean = false) = WatchUi.text(this, column, size, color, bold)
+        progress = text(11f, WatchUi.MUTED)
+        title = text(17f, WatchUi.TEXT, bold = true)
+        dose = text(14f, WatchUi.TEXT)
+        clock = text(34f, WatchUi.ACCENT, bold = true)
+        main = WatchUi.pill(this, column)
+        skip = WatchUi.pill(this, column, primary = false)
+        WatchUi.gap(this, column, 4f)
+        cue = text(11f, WatchUi.MUTED)
+        setContentView(scroll)
 
         if (steps.isEmpty()) {
             title.text = "🦵 Fuerza y movilidad"

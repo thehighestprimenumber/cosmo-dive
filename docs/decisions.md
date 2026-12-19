@@ -2,6 +2,16 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-19: watch screens sized for the round screen (Galaxy Watch5 Pro)
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Layout | Content inset to the square that fits in the circle (14.6% each side on round screens), extra bottom space so the last line scrolls above the curve; sizes in dp, not pixels | `WatchUi.screen` in `wear/.../WatchUi.kt` |
+| Text | Scales with the screen width (1.0 at 192 dp, up to 1.2×) | `WatchUi.scale` |
+| Buttons | Full-width pills: orange for the main action, dark for the others; pace guide first | `WatchUi.pill` |
+| Bezel | The rotating bezel / crown scrolls the screens | Focused ScrollView |
+| Tile | On screens ≥ 210 dp: bigger title and detail, 10 dp week dots | `SparkTileService.layout` |
+
 ## 2026-12-14: see why a day is a work day, and say it isn't
 
 The owner says the app keeps thinking there's a shift on days the (single) shift calendar is empty. The calendar query does filter to the picked calendar; the cause couldn't be found from here, so the app now shows it and lets the owner override it.

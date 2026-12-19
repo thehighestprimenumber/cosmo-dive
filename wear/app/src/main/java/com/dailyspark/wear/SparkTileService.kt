@@ -64,6 +64,10 @@ class SparkTileService : TileService() {
 }
 
 internal fun layout(context: Context, state: SparkState?, device: DeviceParameters): LayoutElementBuilders.LayoutElement {
+    // Bigger round screens (e.g. Galaxy Watch5 Pro 45 mm) get bigger text and dots.
+    val large = device.screenWidthDp >= 210
+    val titleType = if (large) Typography.TYPOGRAPHY_TITLE3 else Typography.TYPOGRAPHY_BODY1
+    val detailType = if (large) Typography.TYPOGRAPHY_BODY2 else Typography.TYPOGRAPHY_CAPTION1
     val content = LayoutElementBuilders.Column.Builder()
         .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
         .setModifiers(openApp(context))
@@ -73,12 +77,12 @@ internal fun layout(context: Context, state: SparkState?, device: DeviceParamete
         content.addContent(text(context, "Open Daily Spark on your phone for today’s goal", Typography.TYPOGRAPHY_BODY2, TEXT, 3))
     } else {
         content.addContent(text(context, "🔥 ${state.streak} · ⭐ ${state.level}", Typography.TYPOGRAPHY_CAPTION1, MUTED))
-        content.addContent(text(context, "${state.emoji} ${state.title}", Typography.TYPOGRAPHY_BODY1, TEXT, 2))
+        content.addContent(text(context, "${state.emoji} ${state.title}", titleType, TEXT, 2))
         content.addContent(
-            text(context, if (state.done) "✅ ${state.detail}" else state.detail, Typography.TYPOGRAPHY_CAPTION1, if (state.done) DONE else TEXT),
+            text(context, if (state.done) "✅ ${state.detail}" else state.detail, detailType, if (state.done) DONE else TEXT),
         )
         state.climb?.let { content.addContent(text(context, it, Typography.TYPOGRAPHY_CAPTION2, MUTED)) }
-        content.addContent(dots(state))
+        content.addContent(dots(state, if (large) 10f else 8f))
     }
 
     val ring = CircularProgressIndicator.Builder()
@@ -102,7 +106,7 @@ private fun text(context: Context, value: String, typography: Int, color: Int, m
         .build()
 
 /** Monday … Sunday, today outlined. */
-private fun dots(state: SparkState): LayoutElementBuilders.LayoutElement {
+private fun dots(state: SparkState, size: Float): LayoutElementBuilders.LayoutElement {
     val row = LayoutElementBuilders.Row.Builder()
     state.dots.forEachIndexed { i, status ->
         if (i > 0) row.addContent(LayoutElementBuilders.Spacer.Builder().setWidth(dp(3f)).build())
@@ -116,8 +120,8 @@ private fun dots(state: SparkState): LayoutElementBuilders.LayoutElement {
         }
         row.addContent(
             LayoutElementBuilders.Box.Builder()
-                .setWidth(dp(8f))
-                .setHeight(dp(8f))
+                .setWidth(dp(size))
+                .setHeight(dp(size))
                 .setModifiers(modifiers.build())
                 .build(),
         )
