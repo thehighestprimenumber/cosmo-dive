@@ -141,6 +141,9 @@ describe('weekly volume', () => {
     expect(weekSplit(v, 2, s, null, { usualKm: 20, challenge: false }).longKm).toBe(12); // never over 30%
     expect(weekSplit(v, 2, s, null, { usualKm: 7, challenge: true }).longKm).toBe(8.8); // 7 × 1.25 (not 12)
     expect(weekSplit(v, 2, s, null, { usualKm: 11, challenge: true }).longKm).toBe(12); // capped at 30%
+    // At most 10% over what you walked in the last challenge (8 km → 8.8), never below the weekly long walk.
+    expect(weekSplit(v, 2, s, null, { usualKm: 7.2, challenge: true, prevChallengeKm: 8 }).longKm).toBe(8.8); // not 9
+    expect(weekSplit(v, 2, s, null, { usualKm: 7, challenge: true, prevChallengeKm: 3 }).longKm).toBe(7.7);
     // The shorter long walk's km come off the week, not onto the other days.
     const capped = weekSplit(v, 2, s, null, { usualKm: 7, challenge: false });
     expect(capped.regularDayKm).toBe(weekSplit(v, 2, s).regularDayKm);

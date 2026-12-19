@@ -442,6 +442,13 @@ export async function refresh(
   }
 
   // Each session's km for a plan's week.
+  // The last challenge before a week: how far you walked in it (km), so the next grows gently.
+  const prevChallengeKm = (monday: DateKey): number | null => {
+    const d = [...goals.keys()].filter((x) => x < monday && goals.get(x)?.meta?.challenge).sort().pop();
+    if (!d) return null;
+    const v = progressFor(goals.get(d), d)?.value ?? 0;
+    return v >= 1000 ? v / 1000 : null;
+  };
   const splitOf = (p: WeekPlan) => {
     const live = p.sessions.filter((x) => !x.dropped);
     return weekSplit(
@@ -454,7 +461,11 @@ export async function refresh(
         trekDays: live.filter((x) => x.kind === 'trek_day').length,
       },
       settings.event,
-      { usualKm: usualLongKm(activities, p.week), challenge: isChallengeWeek(p.week, p.volume, cycle, settings.challengeMoves) },
+      {
+        usualKm: usualLongKm(activities, p.week),
+        challenge: isChallengeWeek(p.week, p.volume, cycle, settings.challengeMoves),
+        prevChallengeKm: prevChallengeKm(p.week),
+      },
     );
   };
   /**
@@ -746,7 +757,7 @@ export async function refresh(
         plans: [plan, nextPlan]
           .filter((p): p is WeekPlan => !!p?.volume)
           .map((p) => ({ plan: p, challengeKm: splitOf(p).longKm })),
-        estimateKm: cappedLongKm(plan.volume?.km ?? 0, usualLongKm(activities, plan.week), true),
+        estimateKm: cappedLongKm(plan.volume?.km ?? 0, usualLongKm(activities, plan.week), true, prevChallengeKm(addDays(today, 1))),
         paceSPerM: walkingPace(activities) ?? DEFAULT_PACE_S_PER_M,
         doneWeeks: [...new Set(history.filter((h) => h.meta?.challenge && h.done).map((h) => mondayOf(h.date)))],
       }),

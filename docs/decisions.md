@@ -2,6 +2,15 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-19: the challenge grows at most 10% over the last one you walked
+
+The upcoming challenges showed ~11 km after an 8 km one: 25% over the median of the weekly longest walks, which a few long walks had pushed up.
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Growth | A challenge is at most 1.1 × the distance of your best outing in the last challenge (8 km → 8.8), and never under the weekly long walk | `CHALLENGE_GROWTH`, `cappedLongKm(…, prevChallengeKm)`; `prevChallengeKm` in `refresh` |
+| Estimates | The upcoming list uses the same rule | |
+
 ## 2026-12-19: a voice instead of vibrations on the watch
 
 | Topic | Decision | Why / how to change |

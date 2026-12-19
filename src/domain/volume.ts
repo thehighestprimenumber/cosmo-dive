@@ -15,12 +15,19 @@ export const LONG_SHARE = 0.3;
 export const LONG_STEP = 1.1;
 /** The monthly challenge: 25% over your usual longest walk (at most 30% of the week). */
 export const CHALLENGE_STEP = 1.25;
+/** …and at most 10% over what you walked in the last challenge, so it grows gently month to month. */
+export const CHALLENGE_GROWTH = 1.1;
 
 /** The long walk's km: weekly 10% over your usual longest walk, the challenge 25%, never under 15% of the week nor over 30%. */
-export function cappedLongKm(weekKm: number, usualKm: number | null, challenge: boolean): number {
+export function cappedLongKm(weekKm: number, usualKm: number | null, challenge: boolean, prevChallengeKm: number | null = null): number {
   const full = weekKm * LONG_SHARE;
-  if (usualKm == null) return full;
-  return Math.min(full, Math.max(usualKm * (challenge ? CHALLENGE_STEP : LONG_STEP), weekKm * LONG_MIN_SHARE));
+  let km = usualKm == null ? full : Math.min(full, Math.max(usualKm * (challenge ? CHALLENGE_STEP : LONG_STEP), weekKm * LONG_MIN_SHARE));
+  // Never more than 10% over the last challenge you walked (but at least a weekly long walk).
+  if (challenge && prevChallengeKm != null && prevChallengeKm > 0) {
+    const weekly = usualKm == null ? 0 : Math.min(full, Math.max(usualKm * LONG_STEP, weekKm * LONG_MIN_SHARE));
+    km = Math.min(km, Math.max(prevChallengeKm * CHALLENGE_GROWTH, weekly));
+  }
+  return km;
 }
 /** …and never under 15% of the week. The monthly challenge: 25% over it (CHALLENGE_STEP). */
 export const LONG_MIN_SHARE = 0.15;
@@ -312,7 +319,7 @@ export function weekSplit(
   sessions: { long: boolean; brisk: boolean; backToBack: boolean; trekDays: number },
   event?: GoalEvent | null,
   /** Weekly long walks follow your usual longest walk; the challenge week gets the full share. */
-  long?: { usualKm: number | null; challenge: boolean },
+  long?: { usualKm: number | null; challenge: boolean; prevChallengeKm?: number | null },
 ): {
   /** The week's km once the long walk is its weekly size (the challenge's extra isn't spread over other days). */
   km: number;
@@ -327,7 +334,7 @@ export function weekSplit(
   const fullLongKm = sessions.long ? (volume.eventWeek && event ? event.km : volume.km * LONG_SHARE) : 0;
   let longKm = fullLongKm;
   const capped = long && long.usualKm != null && !volume.eventWeek && !volume.backToBack && !volume.preEvent;
-  if (sessions.long && capped) longKm = Math.min(longKm, cappedLongKm(volume.km, long.usualKm, long.challenge));
+  if (sessions.long && capped) longKm = Math.min(longKm, cappedLongKm(volume.km, long.usualKm, long.challenge, long.prevChallengeKm));
   const briskKm = sessions.brisk ? volume.km * BRISK_SHARE : 0;
   const b2bKm = sessions.backToBack ? volume.km * B2B_SHARE : 0;
   const keyDays = (sessions.long ? 1 : 0) + (sessions.brisk ? 1 : 0) + (sessions.backToBack ? 1 : 0) + sessions.trekDays;
