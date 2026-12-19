@@ -2,6 +2,15 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-19: a voice instead of vibrations on the watch
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Pace guide | Spoken in Spanish: "Más rápido. Vas a X por kilómetro; la meta es Y", "Bien, volviste al ritmo", "¡Distancia cumplida!", and each km with the pace (voice only). Watch speaker or earbuds; music ducks (navigation-guidance audio) | `Voice.kt`, `PaceGuideService` |
+| Strength | Each exercise and rest is announced; the end of a timer is the next announcement; "¡Listo! Rutina terminada" | `StrengthActivity` |
+| Switch | "🔊 Voice: on/off" on the pace guide screen, on by default; applies to both | `Voice.enabled` |
+| Fallback | Without a Spanish text-to-speech voice on the watch (or voice off): the vibrations as before | `Voice.say` returns false |
+
 ## 2026-12-19: watch screens sized for the round screen (Galaxy Watch5 Pro)
 
 | Topic | Decision | Why / how to change |

@@ -39,8 +39,25 @@ class PaceActivity : Activity() {
         distanceView = text(15f, WatchUi.TEXT)
         timeView = text(13f, WatchUi.MUTED)
         button = WatchUi.pill(this, column).apply { setOnClickListener { toggle() } }
+        val voiceButton = WatchUi.pill(this, column, primary = false)
         WatchUi.gap(this, column, 6f)
-        text(11f, WatchUi.MUTED).text = "Two long buzzes: speed up. One short: back on pace. Three: distance done. Record the walk in Samsung Health as usual."
+        val help = text(11f, WatchUi.MUTED)
+        fun showVoice() {
+            val on = Voice.enabled(this)
+            voiceButton.text = if (on) "🔊 Voice: on" else "📳 Voice: off"
+            help.text = (if (on) {
+                "It tells you (in Spanish) when to speed up, when you're back on pace, each km and when the distance is done. " +
+                    "Watch speaker or your earbuds; music goes quieter while it talks. Without a Spanish voice on the watch it vibrates instead."
+            } else {
+                "Two long buzzes: speed up. One short: back on pace. Three: distance done."
+            }) + " Record the walk in Samsung Health as usual."
+        }
+        voiceButton.setOnClickListener {
+            Voice.setEnabled(this, !Voice.enabled(this))
+            showVoice()
+            // A running guide picks the change up from its next start.
+        }
+        showVoice()
         setContentView(scroll)
     }
 

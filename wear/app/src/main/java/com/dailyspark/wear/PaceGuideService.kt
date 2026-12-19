@@ -20,8 +20,9 @@ import android.os.Vibrator
 
 /**
  * Runs the pace guide while you walk, also with the screen off: reads GPS
- * from the watch, keeps the pace over the last minute and vibrates:
- * two long buzzes = speed up, one short = back on pace, three short = distance done.
+ * from the watch, keeps the pace over the last minute and tells you (spoken in
+ * Spanish when voice is on, else vibrations: two long buzzes = speed up, one
+ * short = back on pace, three short = distance done), plus each km by voice.
  * It doesn't record a workout: record your walk with Samsung Health as usual,
  * so it reaches Health Connect and counts for your goal.
  */
@@ -29,6 +30,8 @@ class PaceGuideService : Service(), LocationListener {
 
     private var last: Location? = null
     private lateinit var coach: PaceCoach
+    private var voice: Voice? = null
+    private var spokenKm = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -36,6 +39,9 @@ class PaceGuideService : Service(), LocationListener {
         val target = intent?.getIntExtra(EXTRA_TARGET, 0)?.takeIf { it > 0 }
         val meters = intent?.getIntExtra(EXTRA_METERS, 0)?.takeIf { it > 0 }
         coach = PaceCoach(target, meters)
+        spokenKm = 0
+        voice?.shutdown()
+        voice = if (Voice.enabled(this)) Voice(this) else null
         startedAt = SystemClock.elapsedRealtime()
         targetPace = target
         targetMeters = meters
@@ -58,15 +64,32 @@ class PaceGuideService : Service(), LocationListener {
         val delta = if (prev == null) 0.0 else prev.distanceTo(location).toDouble()
         // GPS jumps (more than ~25 km/h on foot) are ignored.
         if (prev != null && delta > 7.0 * ((location.elapsedRealtimeNanos - prev.elapsedRealtimeNanos) / 1e9).coerceAtLeast(1.0)) return
-        when (coach.add(delta, now)) {
-            PaceCoach.Cue.SPEED_UP -> buzz(longArrayOf(0, 500, 250, 500))
-            PaceCoach.Cue.ON_PACE -> buzz(longArrayOf(0, 150))
-            PaceCoach.Cue.DISTANCE_DONE -> buzz(longArrayOf(0, 150, 120, 150, 120, 150))
-            null -> {}
+        val cue = coach.add(delta, now)
+        val current = coach.currentPace(now)
+        when (cue) {
+            PaceCoach.Cue.SPEED_UP -> cue(
+                "Más rápido. Vas a ${current?.let { Voice.pace(it) } ?: "menos"} por kilómetro; la meta es ${targetPace?.let { Voice.pace(it) } ?: ""}.",
+                longArrayOf(0, 500, 250, 500),
+            )
+            PaceCoach.Cue.ON_PACE -> cue("Bien, volviste al ritmo.", longArrayOf(0, 150))
+            PaceCoach.Cue.DISTANCE_DONE -> cue("¡Distancia cumplida! ${Voice.km(coach.meters)}.", longArrayOf(0, 150, 120, 150, 120, 150))
+            null -> {
+                // Each kilometre: distance and pace, spoken only (no buzz).
+                val km = (coach.meters / 1000).toInt()
+                if (km > spokenKm) {
+                    spokenKm = km
+                    voice?.say("Kilómetro $km.${current?.let { " Ritmo ${Voice.pace(it)}." } ?: ""}")
+                }
+            }
         }
         meters = coach.meters
-        pace = coach.currentPace(now)
+        pace = current
         slow = coach.isSlow(now)
+    }
+
+    /** Spoken when voice is on and works; otherwise the buzz pattern. */
+    private fun cue(text: String, pattern: LongArray) {
+        if (voice?.say(text) != true) buzz(pattern)
     }
 
     @Suppress("DEPRECATION")
@@ -93,6 +116,8 @@ class PaceGuideService : Service(), LocationListener {
     override fun onDestroy() {
         (getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(this)
         running = false
+        voice?.shutdown()
+        voice = null
         super.onDestroy()
     }
 

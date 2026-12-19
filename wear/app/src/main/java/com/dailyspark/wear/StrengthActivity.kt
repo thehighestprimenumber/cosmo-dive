@@ -19,6 +19,7 @@ class StrengthActivity : Activity() {
     private var at = 0
     private var timer: CountDownTimer? = null
     private var timerRunning = false
+    private var voice: Voice? = null
 
     private lateinit var progress: TextView
     private lateinit var title: TextView
@@ -32,6 +33,7 @@ class StrengthActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         steps = StrengthPlan.steps(StateStore.load(this)?.routine ?: emptyList())
+        if (Voice.enabled(this)) voice = Voice(this)
 
         val (scroll, column) = WatchUi.screen(this)
         fun text(size: Float, color: String, bold: Boolean = false) = WatchUi.text(this, column, size, color, bold)
@@ -59,6 +61,7 @@ class StrengthActivity : Activity() {
 
     override fun onDestroy() {
         timer?.cancel()
+        voice?.shutdown()
         super.onDestroy()
     }
 
@@ -73,6 +76,7 @@ class StrengthActivity : Activity() {
             val next = steps.getOrNull(at + 1)
             title.text = "Descanso"
             dose.text = next?.let { "Sigue: ${it.exercise.name}" + (it.side?.let { side -> " ($side)" } ?: "") } ?: ""
+            voice?.say("Descanso. " + dose.text)
             cue.text = ""
             main.text = "Seguir ya"
             main.setOnClickListener { next() }
@@ -83,6 +87,7 @@ class StrengthActivity : Activity() {
         title.text = e.name
         val side = s.side?.let { " · $it" } ?: ""
         dose.text = (if (e.reps != null) "${e.reps} repeticiones" else "${s.seconds} segundos") + side
+        voice?.say("${e.name}. ${dose.text.replace(" · ", ", ")}.")
         cue.text = "⚠️ ${e.cue}\nMás fácil: ${e.easier}"
         skip.visibility = Button.VISIBLE
         skip.text = "Saltar ejercicio"
@@ -115,7 +120,8 @@ class StrengthActivity : Activity() {
 
             override fun onFinish() {
                 clock.text = format(0)
-                buzz(longArrayOf(0, 300, 150, 300))
+                // With voice, the next step's announcement is the cue.
+                if (!(autoNext && voice?.available == true)) buzz(longArrayOf(0, 300, 150, 300))
                 if (autoNext) next()
             }
         }.start()
@@ -135,7 +141,7 @@ class StrengthActivity : Activity() {
 
     private fun finished() {
         StrengthStore.markDoneToday(this)
-        buzz(longArrayOf(0, 150, 120, 150, 120, 150))
+        if (voice?.say("¡Listo! Rutina terminada.") != true) buzz(longArrayOf(0, 150, 120, 150, 120, 150))
         progress.text = ""
         title.text = "¡Listo! 🦵"
         dose.text = "Queda marcada en Daily Spark (+5 XP) en la próxima sincronización."
