@@ -76,7 +76,7 @@ class StrengthActivity : Activity() {
             val next = steps.getOrNull(at + 1)
             title.text = "Descanso"
             dose.text = next?.let { "Sigue: ${it.exercise.name}" + (it.side?.let { side -> " ($side)" } ?: "") } ?: ""
-            voice?.say("Descanso. " + dose.text)
+            voice?.say("Descanso. " + dose.text.toString())
             cue.text = ""
             main.text = "Seguir ya"
             main.setOnClickListener { next() }
@@ -87,7 +87,7 @@ class StrengthActivity : Activity() {
         title.text = e.name
         val side = s.side?.let { " · $it" } ?: ""
         dose.text = (if (e.reps != null) "${e.reps} repeticiones" else "${s.seconds} segundos") + side
-        voice?.say("${e.name}. ${dose.text.replace(" · ", ", ")}.")
+        voice?.say("${e.name}. ${dose.text.toString().replace(" · ", ", ")}.")
         cue.text = "⚠️ ${e.cue}\nMás fácil: ${e.easier}"
         skip.visibility = Button.VISIBLE
         skip.text = "Saltar ejercicio"
