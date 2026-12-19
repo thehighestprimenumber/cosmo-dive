@@ -71,6 +71,18 @@ If a walk doesn't show up, open **Settings → Diagnostics**. It lists every exe
 
 No watch data yet? Tap **Try with demo data** to explore the app. You can switch to Health Connect later in Settings.
 
+## Install on your watch
+
+The watch app comes in the same release as the phone app (`daily-spark-watch-N.apk`); use the watch APK from the **same build** as the phone app (both are signed with the same key, which the watch needs to receive data from the phone). Galaxy Watch 4 or newer (Wear OS 3+). Watches don't install APKs by tapping, so it goes over wireless debugging:
+
+1. **Developer options on the watch:** Settings → About watch → Software information → tap **Software version** 5 times.
+2. Settings → Developer options: turn on **ADB debugging** and **Wireless debugging**. The watch and the phone (or computer) must be on the **same Wi-Fi**. In Wireless debugging, tap **Pair new device**: it shows an IP:port and a pairing code.
+3. **From the phone, no computer:** install an ADB installer app from the Play Store (e.g. *Wear Installer 2* or *Bugjaeger*), download `daily-spark-watch-N.apk` from the release on the phone, then pair with the watch's IP:port and code and install the APK. **From a computer:** `adb pair IP:port` (enter the code), `adb connect IP:port` (the port shown on the Wireless debugging screen, not the pairing one), then `adb install daily-spark-watch-N.apk`.
+4. Turn **Wireless debugging off** afterwards (it drains the battery).
+5. Add the **Tile**: swipe to the tiles, long-press one, tap **+**, pick Daily Spark. For the complication: long-press the watch face → Customize → a complication slot → Daily Spark.
+
+The watch shows what the phone last sent: open the phone app once after installing. Later watch versions install the same way, over the old one.
+
 ## Develop
 
 ```bash
