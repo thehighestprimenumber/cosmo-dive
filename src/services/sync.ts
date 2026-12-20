@@ -1,3 +1,4 @@
+import { sustainedPeak } from '../domain/zones';
 import { heartMinutes, intervalsGoal, LEVELS, nextLevel, SESSIONS_PER_LEVEL, WHO_WEEKLY_MIN } from '../domain/intervals';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
@@ -129,6 +130,8 @@ export type Snapshot = {
   busyDays: DateKey[];
   /** Why each work day is one: the calendar events (title, time). */
   busyWhy: Record<DateKey, string[]>;
+  /** Highest heart rate held for 2 min in a workout (recent weeks), to sanity-check max heart rate. */
+  hrPeak: { bpm: number; date: DateKey } | null;
   /** Key sessions this sync moved off a work day. */
   shiftMoves: ShiftMove[];
   /** The forecast (if you set your town) and walks worth moving because of it. */
@@ -814,6 +817,10 @@ export async function refresh(
     })(),
     busyDays: busy,
     busyWhy,
+    hrPeak: (() => {
+      const p = sustainedPeak(activities.filter((a) => !a.synthetic));
+      return p ? { bpm: p.bpm, date: toDateKey(new Date(p.at)) } : null;
+    })(),
     shiftMoves,
     weather: {
       forecast: forecast.filter((f) => f.date >= today),

@@ -40,3 +40,34 @@ export function secondsInZone(samples: HrSample[], zone: HrZone, maxHr: number):
   }
   return ms / 1000;
 }
+
+/**
+ * The highest heart rate you held for 2 minutes in a workout: the best
+ * 2-minute stretch's lowest reading, so a one-off sensor spike doesn't count.
+ * A floor for your real max (an all-out effort goes higher).
+ */
+export function sustainedPeak(
+  activities: { start: number; hr: HrSample[] }[],
+  windowMs = 120_000,
+): { bpm: number; at: number } | null {
+  let best: { bpm: number; at: number } | null = null;
+  for (const a of activities) {
+    const s = [...a.hr].sort((x, y) => x.t - y.t);
+    let j = 0;
+    for (let i = 0; i < s.length; i++) {
+      if (j < i) j = i;
+      while (j + 1 < s.length && s[j + 1].t - s[i].t <= windowMs) j++;
+      const span = s[j].t - s[i].t;
+      if (span < windowMs * 0.8 || j - i < 3) continue;
+      // Gaps inside the stretch break it.
+      let ok = true;
+      let low = Infinity;
+      for (let k = i; k <= j; k++) {
+        low = Math.min(low, s[k].bpm);
+        if (k > i && s[k].t - s[k - 1].t > MAX_SAMPLE_GAP_MS) ok = false;
+      }
+      if (ok && (!best || low > best.bpm)) best = { bpm: low, at: s[i].t };
+    }
+  }
+  return best;
+}

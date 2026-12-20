@@ -9,6 +9,7 @@ Product decisions made while the owner was away, so they can be reviewed and cha
 | Zones | Kept at 50/60/70/80/90% of max heart rate. With the owner's resting heart rate (59), standard Karvonen zones (same %, of the heart rate reserve) come out **higher** (Zone 2 from ~135 bpm instead of ~111 with max 185), which would make walking goals much harder, against the "very gradual" ask. Samsung Health also uses % of max, so the watch and the app agree | `ZONE_FLOORS` in `src/domain/zones.ts`. If ever switched: keep past days on the old zones (store the thresholds in the goal) so history doesn't change |
 | Resting heart rate | Still used for readiness (lighter day when 5+ bpm over usual). A falling resting heart rate over months is the sign the intervals work | `readiness.ts` |
 | What matters more | Getting max heart rate right (Settings): every zone comes from it | |
+| Max check | Settings shows the highest heart rate held for 2 min in a workout (the lowest reading of the best 2-minute stretch, so sensor spikes don't count). The owner's watch showed 206 as monthly max: we don't set it blindly; the max is set by hand once that number is checked | `sustainedPeak` in `zones.ts`, `snapshot.hrPeak` |
 
 ## 2026-12-20: heart-health intervals, very gradual
 
