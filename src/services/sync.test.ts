@@ -157,7 +157,7 @@ describe('refresh', () => {
     nights = [...usual, { date, sleepS: 4 * 3600, lowHr: 55 }];
     const later = await refresh(db, source, s, { now: new Date(2026, 10, 19, 9, 0) });
     expect(later.todayReadiness).toBe('low');
-    const t = (g: typeof before) => ('meters' in g! ? g!.meters : g!.seconds);
+    const t = (g: typeof before) => ('meters' in g! ? g!.meters : 'seconds' in g! ? g!.seconds : 0);
     expect(t(later.todayGoal!)).toBeLessThan(t(before));
     expect(later.todayNotes.join(' ')).toContain('Short night');
   });
@@ -230,6 +230,22 @@ describe('refresh', () => {
       const snap = await refresh(db, sourceOf([]), s, { now: at(addDays(MON, 2), 9) });
       expect(snap.todayGoal?.kind).toBe('brisk_walk');
       expect(snap.previews[addDays(MON, 5)]?.kind).toBe('long_walk');
+    });
+
+    it('heart-health mode turns the brisk walk into gentle Zone 3 intervals, and they count as done', async () => {
+      const { saveWeekPlan } = await import('../data/db');
+      const db = fakeDb();
+      await migrate(db);
+      await saveWeekPlan(db, plan(addDays(MON, 5), addDays(MON, 2)));
+      const h = { ...s, heartIntervals: true, maxHr: 180 };
+      const snap = await refresh(db, sourceOf([]), h, { now: at(addDays(MON, 2), 9) });
+      expect(snap.todayGoal).toMatchObject({ kind: 'intervals', level: 0, zone: 3, reps: 3 });
+      expect(snap.week.heart.target).toBe(150);
+      const w = walk(addDays(MON, 2), 30);
+      w.hr = Array.from({ length: 181 }, (_, i) => ({ t: w.start + i * 10_000, bpm: i < 60 ? 100 : 130 }));
+      const done = await refresh(db, sourceOf([w]), h, { now: at(addDays(MON, 2), 18) });
+      expect(done.todayProgress?.done).toBe(true);
+      expect(done.week.heart.moderate).toBe(20);
     });
 
     it('a missed brisk walk moves to today; picking another goal type moves it on again', async () => {

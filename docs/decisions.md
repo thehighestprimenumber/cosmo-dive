@@ -2,6 +2,21 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-20: heart-health intervals, very gradual
+
+The owner prefers general cardiovascular health to training for one trip, and asked to build up very gradually.
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Switch | Settings → "💓 Heart-health intervals", off by default. When on, the weekly ⚡ brisk walk becomes an intervals session; light weeks keep the brisk walk | `settings.heartIntervals`, goal loop in `refresh` |
+| Session | 10 min easy, N reps with easy walking between, 5 min easy | `WARMUP_S`, `COOLDOWN_S` in `src/domain/intervals.ts` |
+| Progression | 17 small steps: Zone 3 from 3×2′ up to 2×10′, then Zone 4 from 4×1′ up to 4×4′. One step up after **2 sessions done** at a step; a missed session neither counts nor goes back; one step back after 3 weeks without one | `LEVELS`, `SESSIONS_PER_LEVEL`, `nextLevel` |
+| Done | 75% of the hard time at the zone or above (heart rate lags behind effort) | `DONE_SHARE` |
+| Heart minutes | Week tab: WHO's 150 min a week, minutes in Zone 2–3 plus Zone 4–5 counted double, from workouts' heart rate | `heartMinutes`, `snapshot.week.heart` |
+| Trip | General-health mode = remove the dated goal in the Week tab; the plan then follows the aim / recent weeks | No new mode needed |
+| Watch | "💓 Intervals" screen with live heart rate and Spanish voice cues per phase (vibration without a voice) | `IntervalActivity` |
+| Coach | Knows about intervals and heart minutes, and that the owner wants it very gradual | System prompts |
+
 ## 2026-12-19: the challenge grows at most 10% over the last one you walked
 
 The upcoming challenges showed ~11 km after an 8 km one: 25% over the median of the weekly longest walks, which a few long walks had pushed up.

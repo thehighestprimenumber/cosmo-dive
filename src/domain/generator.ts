@@ -412,11 +412,11 @@ export function sameType(a: GoalSpec, b: GoalSpec): boolean {
 }
 
 function targetOf(g: GoalSpec): number {
-  return 'meters' in g ? g.meters : g.seconds;
+  return 'meters' in g ? g.meters : 'seconds' in g ? g.seconds : 0;
 }
 
 function withTarget(g: GoalSpec, target: number): GoalSpec {
-  return 'meters' in g ? { ...g, meters: target } : { ...g, seconds: target };
+  return 'meters' in g ? { ...g, meters: target } : 'seconds' in g ? { ...g, seconds: target } : g;
 }
 
 function favouriteSport(recent: Activity[]): DistanceSport {

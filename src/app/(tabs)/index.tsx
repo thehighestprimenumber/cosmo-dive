@@ -234,7 +234,7 @@ export default function TodayScreen() {
                 </View>
                 <Text style={styles.hint}>
                   Time and heart rate goals count every sport, e.g. kayak or swimming.
-                  {goal.kind === 'long_walk' || goal.kind === 'brisk_walk'
+                  {goal.kind === 'long_walk' || goal.kind === 'brisk_walk' || goal.kind === 'intervals'
                     ? ' Switching moves today’s key session to your next free day.'
                     : ''}
                 </Text>

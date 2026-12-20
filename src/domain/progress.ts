@@ -1,3 +1,4 @@
+import { intervalsTarget, secondsAtOrAbove } from './intervals';
 import { toDateKey } from './dates';
 import type { Activity, DateKey, GoalSpec, Progress, Settings } from './types';
 import { secondsInZone } from './zones';
@@ -18,6 +19,8 @@ export function goalTarget(goal: GoalSpec): number {
     case 'duration':
     case 'hr_zone':
       return goal.seconds;
+    case 'intervals':
+      return intervalsTarget(goal);
   }
 }
 
@@ -39,6 +42,9 @@ export function measure(
       return bestLongWalk(goal, activities).value;
     case 'brisk_walk':
       return briskMeters(activities, goal.paceSPerKm);
+    case 'intervals':
+      // Time at the zone or above, in any workout (a walk with hills, dance…).
+      return activities.reduce((s, a) => s + secondsAtOrAbove(a.hr, goal.zone, settings.maxHr), 0);
   }
 }
 

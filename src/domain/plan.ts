@@ -36,6 +36,9 @@ export type WeekPlan = {
 
 /** The goal type a session is measured as. */
 export const goalKindOf = (k: SessionKind): KeySessionKind => (k === 'brisk_walk' ? 'brisk_walk' : 'long_walk');
+/** Whether a day's goal is that session's (the brisk walk's day can hold heart-health intervals instead). */
+export const isSessionGoal = (k: SessionKind, goalKind: string | undefined): boolean =>
+  goalKind === goalKindOf(k) || (k === 'brisk_walk' && goalKind === 'intervals');
 
 /** Next week's plan appears on Sunday from this hour, so you can arrange it before Monday. */
 export const NEXT_WEEK_FROM_HOUR = 18;
@@ -246,7 +249,7 @@ export function switchedAway(
     ? plan.sessions.find((x) => x.id === goal.switchedFrom && left(x))
     : (plan.sessions.find((x) => x.plannedDay === date && left(x)) ??
       (guess ? plan.sessions.filter((x) => x.plannedDay < date && left(x)).sort((a, b) => (a.plannedDay < b.plannedDay ? 1 : -1))[0] : undefined));
-  if (!s || goalKind === goalKindOf(s.kind)) return null;
+  if (!s || isSessionGoal(s.kind, goalKind)) return null;
   // Another session already on that day stays.
   if (plan.sessions.some((x) => x.id !== s.id && !x.dropped && x.day === date)) return null;
   return s;

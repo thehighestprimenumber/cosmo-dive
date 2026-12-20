@@ -109,6 +109,12 @@ function VolumeCard() {
       <Text style={styles.body}>
         ❤️ Zone 2: {snapshot.week.zone2.minutes} of {snapshot.week.zone2.targetMin} min
       </Text>
+      {snapshot.week.heart && (
+        <Text style={styles.body}>
+          💓 Heart minutes: {snapshot.week.heart.total} of {snapshot.week.heart.target} (WHO)
+          {snapshot.week.heart.vigorous > 0 ? ` · ${snapshot.week.heart.vigorous} vigorous count double` : ''}
+        </Text>
+      )}
       {snapshot.week.zone2.aerobic && (
         <Text style={styles.hint}>
           Aerobic base phase for the altitude: more easy Zone 2 days. A stronger base makes the same effort cheaper
@@ -207,7 +213,11 @@ function WeekList({ plan }: { plan: WeekPlan }) {
               <View style={{ flex: 1 }}>
                 {session ? (
                   <Text style={styles.body}>
-                    {session.kind === 'long_walk' && challenge ? '🏆 Monthly challenge walk' : SESSION_LABEL[session.kind]}
+                    {session.kind === 'long_walk' && challenge
+                      ? '🏆 Monthly challenge walk'
+                      : goal && goal.kind === 'intervals'
+                        ? `${goalEmoji(goal)} ${goalTitle(goal, settings)}`
+                        : SESSION_LABEL[session.kind]}
                     {session.kind === 'trek_day' ? ` ${trekIndex(session)}` : ''}
                     {goal && 'meters' in goal ? ` · ${isFuture ? 'about ' : ''}${formatValue(goal, goal.meters)}` : ''}
                     {goal && goal.kind === 'long_walk' && goal.ascentM ? `, ⛰️ ${goal.ascentM} m` : ''}

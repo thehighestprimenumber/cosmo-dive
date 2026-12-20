@@ -97,6 +97,25 @@ function SettingsForm({ settings }: { settings: Settings }) {
 
         <Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Label>💓 Heart-health intervals</Label>
+            <Switch
+              value={settings.heartIntervals}
+              onValueChange={(v) =>
+                void updateSettings({ heartIntervals: v }).then(() => refresh({ regenerateToday: true }))
+              }
+            />
+          </View>
+          <Text style={styles.muted}>
+            Once a week the brisk walk becomes intervals that build very gradually: from 3 × 2 min in Zone 3 to 4 × 4
+            min in Zone 4, one small step after every 2 sessions done (a missed one doesn’t set you back). Not on light
+            weeks, which stay easy. Walk fast, uphill or on stairs, or jog, in any workout: the time at the zone counts.
+            The watch’s zone guide talks you through it. Zones come from your max heart rate (below): if you have a
+            heart condition or take medicine that changes your pulse, check with your doctor first.
+          </Text>
+        </Card>
+
+        <Card>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Label>💪 Strength in the goal</Label>
             <Switch
               value={settings.strengthInGoal}

@@ -1,5 +1,6 @@
 import { addDays, daysBetween, mondayOf, parseTime } from './dates';
 import type { DateKey, DayStatus, GoalMeta, GoalSpec } from './types';
+import { goalTarget as targetOf } from './progress';
 
 /**
  * The coach's morning check-in: only on days when something stands out, so
@@ -20,7 +21,7 @@ export const BEAT_BY = 1.2;
 
 /** The goal's target in its own unit (metres or seconds). */
 export function goalTarget(goal: GoalSpec): number {
-  return 'meters' in goal ? goal.meters : goal.seconds;
+  return 'meters' in goal ? goal.meters : 'seconds' in goal ? goal.seconds : targetOf(goal);
 }
 
 export type CheckinInput = {

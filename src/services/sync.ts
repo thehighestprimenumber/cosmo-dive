@@ -1,3 +1,4 @@
+import { heartMinutes, intervalsGoal, LEVELS, nextLevel, SESSIONS_PER_LEVEL, WHO_WEEKLY_MIN } from '../domain/intervals';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
   deleteGoal,
@@ -21,6 +22,7 @@ import {
   dropSession,
   forwardMissed,
   RESTORE_DAYS,
+  isSessionGoal,
   restoreSession,
   switchedAway,
   freeDays,
@@ -147,6 +149,8 @@ export type Snapshot = {
     doneKm: number;
     /** What the week really asks: the long walk at its weekly size, minus what work days don't ask. */
     targetKm: number;
+    /** WHO heart minutes this week (Zone 2–3, plus Zone 4–5 counted twice), from workouts. */
+    heart: { moderate: number; vigorous: number; total: number; target: number };
     leftKm: number;
     lastWeekKm: number;
     /** The 4 weeks before this one, oldest first. */
@@ -526,10 +530,9 @@ export async function refresh(
   }
   // Today's goal must match the plan: a key session if one is on today, a regular goal otherwise.
   const todaysKey = sessionOn(plan, today);
-  const wantKey = todaysKey ? goalKindOf(todaysKey.kind) : undefined;
   const haveKind = todays?.goal?.kind;
-  const isKey = (k?: string) => k === 'long_walk' || k === 'brisk_walk';
-  const planMismatch = !!todays && (wantKey ? haveKind !== wantKey : isKey(haveKind));
+  const isKey = (k?: string) => k === 'long_walk' || k === 'brisk_walk' || k === 'intervals';
+  const planMismatch = !!todays && (todaysKey ? !isSessionGoal(todaysKey.kind, haveKind) : isKey(haveKind));
 
   if (todays && (mayReplaceToday || planMismatch)) {
     const doneAlready = todays.goal
@@ -559,7 +562,25 @@ export async function refresh(
       if (dayPlan && volume) {
         const split = splitOf(dayPlan);
         const monday = dayPlan.week;
-        if (key) {
+        if (key && key.kind === 'brisk_walk' && settings.heartIntervals && !volume.light) {
+          // Heart-health intervals instead of the brisk walk (not on light weeks: those stay easy).
+          const past = history.flatMap((h) => (h.goal?.kind === 'intervals' ? [{ date: h.date, level: h.goal.level, done: h.done }] : []));
+          const level = nextLevel(past, date);
+          const g = intervalsGoal(level);
+          const doneHere = past.filter((x) => x.level === level && x.done).length;
+          daily = {
+            date,
+            goal: g,
+            planVersion: PLAN_VERSION,
+            meta: {
+              base: level,
+              notes: [
+                `💓 Heart-health intervals, step ${level + 1} of ${LEVELS.length}: ${doneHere ? `${doneHere} of ${SESSIONS_PER_LEVEL} done at this step` : `${SESSIONS_PER_LEVEL} sessions at this step, then a small step up`}.`,
+                ...volume.notes,
+              ],
+            },
+          };
+        } else if (key) {
           daily = generateKeySession({
             date,
             kind: key.kind,
@@ -816,6 +837,7 @@ export async function refresh(
         split: splitOf(plan),
         doneKm: Math.round(doneKm * 10) / 10,
         targetKm: weekTargetKm(plan),
+        heart: { ...heartMinutes(activities, thisMonday, settings.maxHr), target: WHO_WEEKLY_MIN },
         leftKm: Math.max(0, Math.round((weekTargetKm(plan) - doneKm) * 10) / 10),
         lastWeekKm: Math.round(weekKm(activities, addDays(thisMonday, -7), rf) * 10) / 10,
         recentWeeksKm: [4, 3, 2, 1].map((w) => Math.round(weekKm(activities, addDays(thisMonday, -7 * w), rf) * 10) / 10),

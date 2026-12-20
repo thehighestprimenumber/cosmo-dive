@@ -252,7 +252,7 @@ export function checkChatAction(a: ChatAction, c: ChatCheckContext): ChatChecked
       if (a.date !== c.today) return { ok: false, why: 'only today' };
       if (c.todayDone) return { ok: false, why: 'today is already done' };
       if (a.kind != null && !['distance', 'duration', 'hr_zone'].includes(a.kind)) return { ok: false, why: 'unknown goal type' };
-      const isKey = c.todayGoal?.kind === 'long_walk' || c.todayGoal?.kind === 'brisk_walk';
+      const isKey = c.todayGoal?.kind === 'long_walk' || c.todayGoal?.kind === 'brisk_walk' || c.todayGoal?.kind === 'intervals';
       if (a.kind == null && isKey) return { ok: false, why: 'pick a goal type to replace a key session' };
       const factor = a.factor != null && Number.isFinite(a.factor) ? Math.min(1, Math.max(MIN_TODAY_FACTOR, a.factor)) : null;
       const lighter = factor != null && factor < 0.97;

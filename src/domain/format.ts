@@ -1,3 +1,4 @@
+import { sessionSeconds } from './intervals';
 import type { GoalSpec, Settings } from './types';
 import { zoneRange } from './zones';
 
@@ -34,6 +35,8 @@ export function goalTitle(goal: GoalSpec, settings: Pick<Settings, 'rideFactor'>
         : `Long walk: ${formatKm(goal.meters)} in one go`;
     case 'brisk_walk':
       return `Brisk walk: ${formatKm(goal.meters)} at ${formatSpeed(goal.paceSPerKm)} or faster (~${formatMinutes(briskSeconds(goal))})`;
+    case 'intervals':
+      return `Intervals: ${goal.reps} × ${formatMinutes(goal.workS)} in Zone ${goal.zone} (~${formatMinutes(sessionSeconds(goal))})`;
   }
 }
 
@@ -72,6 +75,10 @@ export function goalSubtitle(goal: GoalSpec, settings: Pick<Settings, 'maxHr'>):
       return 'This week’s key session: one walk, hike or run, not several added up.';
     case 'brisk_walk':
       return `This week’s key session: walks at this average speed or faster add up (${formatPace(goal.paceSPerKm)}).`;
+    case 'intervals': {
+      const [lo] = zoneRange(goal.zone, settings.maxHr);
+      return `10 min easy, then ${goal.reps} × ${formatMinutes(goal.workS)} at ${lo}+ bpm (Zone ${goal.zone}: walk fast, uphill or stairs, or jog) with ${formatMinutes(goal.restS)} easy between, 5 min easy to finish. Any workout counts; the watch can guide you.`;
+    }
   }
 }
 
@@ -84,5 +91,5 @@ export function formatValue(goal: GoalSpec, value: number): string {
 
 export function goalEmoji(goal: GoalSpec | null): string {
   if (!goal) return '😴';
-  return { distance: '📏', duration: '⏱️', hr_zone: '❤️', long_walk: '🥾', brisk_walk: '⚡' }[goal.kind];
+  return { distance: '📏', duration: '⏱️', hr_zone: '❤️', long_walk: '🥾', brisk_walk: '⚡', intervals: '💓' }[goal.kind];
 }

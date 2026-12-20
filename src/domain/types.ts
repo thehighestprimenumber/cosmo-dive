@@ -62,7 +62,9 @@ export type GoalSpec =
   /** Key session: one walk (or hike/run) of at least this distance, and this much climb if set. */
   | { kind: 'long_walk'; meters: number; ascentM?: number }
   /** Key session: walking distance at this pace or faster (seconds per km). */
-  | { kind: 'brisk_walk'; meters: number; paceSPerKm: number };
+  | { kind: 'brisk_walk'; meters: number; paceSPerKm: number }
+  /** Key session (heart-health intervals, instead of the brisk walk): reps of `workS` at `zone` or above, `restS` easy between. */
+  | { kind: 'intervals'; level: number; zone: 3 | 4; reps: number; workS: number; restS: number };
 
 export type GoalKind = GoalSpec['kind'];
 /** The everyday goal types (any sport for time and heart rate). */
@@ -196,6 +198,8 @@ export type Settings = {
   watchStrengthImported: DateKey[];
   /** Strength twice a week as part of the goal (minutes and focus; another app makes the routine). */
   strengthInGoal: boolean;
+  /** Heart-health intervals: the weekly brisk walk becomes intervals building very gradually from Zone 3 to Zone 4. */
+  heartIntervals: boolean;
 };
 
 export const DEFAULT_SETTINGS: Omit<Settings, 'startDate'> = {
@@ -233,6 +237,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'startDate'> = {
   lastAutoBackup: null,
   watchStrengthImported: [],
   strengthInGoal: true,
+  heartIntervals: false,
 };
 
 export type Progress = {
