@@ -14,7 +14,7 @@ The owner prefers general cardiovascular health to training for one trip, and as
 | Done | 75% of the hard time at the zone or above (heart rate lags behind effort) | `DONE_SHARE` |
 | Heart minutes | Week tab: WHO's 150 min a week, minutes in Zone 2–3 plus Zone 4–5 counted double, from workouts' heart rate | `heartMinutes`, `snapshot.week.heart` |
 | Trip | General-health mode = remove the dated goal in the Week tab; the plan then follows the aim / recent weeks | No new mode needed |
-| Watch | "💓 Intervals" screen with live heart rate and Spanish voice cues per phase (vibration without a voice) | `IntervalActivity` |
+| Watch | "💓 Intervalos" button when today is an intervals day: live heart rate (sensor permission), phase clock, Spanish voice at each phase, 10 s before each rep, and when off the zone (no cues in a rep's first minute, then at most every 40 s); vibrations without a voice. The walk itself is still recorded in Samsung Health: that's what the phone counts | `IntervalActivity`, `intervals` in the widget state |
 | Coach | Knows about intervals and heart minutes, and that the owner wants it very gradual | System prompts |
 
 ## 2026-12-19: the challenge grows at most 10% over the last one you walked

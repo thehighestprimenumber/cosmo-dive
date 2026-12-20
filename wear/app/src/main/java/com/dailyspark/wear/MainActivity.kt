@@ -39,6 +39,13 @@ class MainActivity : Activity() {
             text = if (state?.paceTarget != null && !state.isStale) "⚡ Pace guide" else "Pace guide"
             setOnClickListener { startActivity(Intent(this@MainActivity, PaceActivity::class.java)) }
         }
+        // Heart-health intervals: the zone guide, when today is an intervals day.
+        if (state?.intervals != null && !state.isStale) {
+            WatchUi.pill(this, column, primary = state.paceTarget == null).apply {
+                text = "💓 Intervalos · zona ${state.intervals.zone}"
+                setOnClickListener { startActivity(Intent(this@MainActivity, IntervalActivity::class.java)) }
+            }
+        }
         // Guided strength & mobility (the routine comes from the phone).
         if (state != null && state.routine.isNotEmpty()) {
             WatchUi.pill(this, column, primary = false).apply {

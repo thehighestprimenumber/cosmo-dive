@@ -23,6 +23,8 @@ data class SparkState(
     /** Brisk walk today: target pace (seconds per km) and distance (m), for the pace guide. */
     val paceTarget: Int? = null,
     val paceMeters: Int? = null,
+    /** Heart-health intervals today, for the zone guide. */
+    val intervals: Intervals? = null,
     /** Strength & mobility: done today, sessions this week, and the routine for the guided session. */
     val strengthDone: Boolean = false,
     val strengthThisWeek: Int = 0,
@@ -52,6 +54,7 @@ data class SparkState(
                     todayIndex = o.optInt("todayIndex", -1),
                     paceTarget = o.optJSONObject("pace")?.optInt("targetSPerKm")?.takeIf { it > 0 },
                     paceMeters = o.optJSONObject("pace")?.optInt("meters")?.takeIf { it > 0 },
+                    intervals = Intervals.parse(o.optJSONObject("intervals")),
                     strengthDone = o.optJSONObject("strength")?.optBoolean("done") ?: false,
                     strengthThisWeek = o.optJSONObject("strength")?.optInt("doneThisWeek") ?: 0,
                     routine = Exercise.parseList(o.optJSONObject("strength")?.optJSONArray("routine")),
@@ -59,6 +62,39 @@ data class SparkState(
             } catch (e: Exception) {
                 null
             }
+        }
+    }
+}
+
+/** Today's intervals session (src/widget/state.ts → intervals). */
+data class Intervals(
+    val step: Int,
+    val zone: Int,
+    val reps: Int,
+    val workS: Int,
+    val restS: Int,
+    val warmupS: Int,
+    val cooldownS: Int,
+    val lowBpm: Int,
+    val highBpm: Int,
+) {
+    companion object {
+        fun parse(o: JSONObject?): Intervals? {
+            if (o == null) return null
+            val reps = o.optInt("reps")
+            val work = o.optInt("workS")
+            if (reps <= 0 || work <= 0) return null
+            return Intervals(
+                step = o.optInt("step", 1),
+                zone = o.optInt("zone", 3),
+                reps = reps,
+                workS = work,
+                restS = o.optInt("restS", 120),
+                warmupS = o.optInt("warmupS", 600),
+                cooldownS = o.optInt("cooldownS", 300),
+                lowBpm = o.optInt("lowBpm"),
+                highBpm = o.optInt("highBpm"),
+            )
         }
     }
 }

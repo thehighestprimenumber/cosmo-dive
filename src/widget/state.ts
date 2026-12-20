@@ -1,6 +1,8 @@
 import { formatKm, formatValue, goalEmoji, goalTitle } from '../domain/format';
 import { watchRoutine } from '../domain/strength';
+import { COOLDOWN_S, WARMUP_S } from '../domain/intervals';
 import { weekSummary } from '../domain/summary';
+import { zoneRange } from '../domain/zones';
 import type { DateKey, DayStatus, Settings } from '../domain/types';
 import type { Snapshot } from '../services/sync';
 
@@ -29,6 +31,18 @@ export type WidgetState = {
   updatedAt: number;
   /** Brisk walk today (not done yet): the target for the watch's pace guide. */
   pace: { targetSPerKm: number; meters: number } | null;
+  /** Heart-health intervals today (not done yet): the session for the watch's zone guide, with the zone in bpm. */
+  intervals: {
+    step: number;
+    zone: 3 | 4;
+    reps: number;
+    workS: number;
+    restS: number;
+    warmupS: number;
+    cooldownS: number;
+    lowBpm: number;
+    highBpm: number;
+  } | null;
   /** Strength & mobility: done today, and the routine for the watch's guided session. */
   strength: { done: boolean; doneThisWeek: number; routine: ReturnType<typeof watchRoutine> };
 };
@@ -65,6 +79,20 @@ export function widgetStateFrom(snap: Snapshot, settings: Settings): WidgetState
     dots: summary.days.map((d) => d.status),
     strength: { done: snap.strength.today, doneThisWeek: snap.strength.thisWeek.length, routine: watchRoutine() },
     pace: goal && goal.kind === 'brisk_walk' && !p?.done ? { targetSPerKm: goal.paceSPerKm, meters: goal.meters } : null,
+    intervals:
+      goal && goal.kind === 'intervals' && !p?.done
+        ? {
+            step: goal.level + 1,
+            zone: goal.zone,
+            reps: goal.reps,
+            workS: goal.workS,
+            restS: goal.restS,
+            warmupS: WARMUP_S,
+            cooldownS: COOLDOWN_S,
+            lowBpm: zoneRange(goal.zone, settings.maxHr)[0],
+            highBpm: zoneRange(goal.zone, settings.maxHr)[1],
+          }
+        : null,
     todayIndex: summary.days.findIndex((d) => d.date === snap.today),
     updatedAt: snap.syncedAt,
   };
