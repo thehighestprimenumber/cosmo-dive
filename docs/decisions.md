@@ -2,6 +2,14 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-20: zones stay as % of max heart rate (not Karvonen)
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Zones | Kept at 50/60/70/80/90% of max heart rate. With the owner's resting heart rate (59), standard Karvonen zones (same %, of the heart rate reserve) come out **higher** (Zone 2 from ~135 bpm instead of ~111 with max 185), which would make walking goals much harder, against the "very gradual" ask. Samsung Health also uses % of max, so the watch and the app agree | `ZONE_FLOORS` in `src/domain/zones.ts`. If ever switched: keep past days on the old zones (store the thresholds in the goal) so history doesn't change |
+| Resting heart rate | Still used for readiness (lighter day when 5+ bpm over usual). A falling resting heart rate over months is the sign the intervals work | `readiness.ts` |
+| What matters more | Getting max heart rate right (Settings): every zone comes from it | |
+
 ## 2026-12-20: heart-health intervals, very gradual
 
 The owner prefers general cardiovascular health to training for one trip, and asked to build up very gradually.
