@@ -13,3 +13,11 @@ describe('sustainedPeak', () => {
     expect(sustainedPeak([{ start: 0, hr: series([180, 180, 180, 180, 180], 70) }])).toBeNull();
   });
 });
+
+describe('suggestedMaxHr', async () => {
+  const { suggestedMaxHr } = await import('./zones');
+  it('is what you held for 2 min plus 5, not the spike', () => {
+    expect(suggestedMaxHr(178, 206)).toBe(183);
+    expect(suggestedMaxHr(178, 180)).toBe(180);
+  });
+});

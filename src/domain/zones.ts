@@ -71,3 +71,12 @@ export function sustainedPeak(
   }
   return best;
 }
+
+/**
+ * Max heart rate from your data: what you held for 2 minutes plus 5 (a
+ * 2-minute stretch stays a little under the true peak), never over the
+ * highest single reading.
+ */
+export function suggestedMaxHr(sustained: number, top: number): number {
+  return Math.min(sustained + 5, Math.max(top, sustained));
+}

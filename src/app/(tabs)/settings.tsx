@@ -142,11 +142,14 @@ function SettingsForm({ settings }: { settings: Settings }) {
               Number(maxHr) > 0
                 ? `Zone 2 = ${zoneRange(2, Number(maxHr)).join('–')} bpm · Zone 3 = ${zoneRange(3, Number(maxHr)).join('–')} bpm · Zone 4 = ${zoneRange(4, Number(maxHr)).join('–')} bpm` +
                   (hrPeak
-                    ? `\nHighest you held for 2 min in a workout: ${hrPeak.bpm} bpm (${hrPeak.date}). Your max is at least that; a brief higher reading is often the sensor.`
+                    ? `\nFrom Samsung Health: you held ${hrPeak.bpm} bpm for 2 min (${hrPeak.date}); highest single reading ${hrPeak.top}, often a sensor spike. Suggested max: ${hrPeak.suggestedMax}.`
                     : '')
                 : undefined
             }
           />
+          {hrPeak && Math.abs(hrPeak.suggestedMax - Number(maxHr)) >= 3 && (
+            <Button title={`Use ${hrPeak.suggestedMax} bpm from my workouts`} variant="secondary" onPress={() => setMaxHr(String(hrPeak.suggestedMax))} />
+          )}
           <Field
             label="Aim: average km per day (optional)"
             value={aimKm}
