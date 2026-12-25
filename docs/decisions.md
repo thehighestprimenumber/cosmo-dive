@@ -2,6 +2,14 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-25: the coach in general-health mode
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Trigger | No dated goal (removed in the Week tab) = general-health focus; the coach gets `focus`, `heartIntervals` and `heartMinutesThisWeek` | `buildChatContext` |
+| Tone | No mentions of trips from older messages or old plan notes; the long walk is endurance for health | Chat and weekly review system prompts |
+| Other cardio | A long ride (or kayak, dance) in place of the long walk: yes without a "but", today_kind at full size, and skipping the long walk that week is fine | The owner asked to swap the long walk for a ride and got a trip argument |
+
 ## 2026-12-20: zones stay as % of max heart rate (not Karvonen)
 
 | Topic | Decision | Why / how to change |

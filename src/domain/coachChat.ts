@@ -96,6 +96,8 @@ export type ChatContextInput = {
   /** Your 1–10 ratings of key sessions, by day. */
   feelings?: Record<DateKey, number>;
   strengthThisWeek?: number;
+  /** WHO heart minutes this week. */
+  heart?: { moderate: number; vigorous: number; total: number; target: number };
   /** Today's strength part of the goal, if any. */
   strengthToday?: { focus: string; minutes: number; done: boolean; partOfTheGoal: boolean } | null;
   /** Work days from your calendar (this week and next). */
@@ -184,6 +186,9 @@ export function buildChatContext(i: ChatContextInput) {
     restDaysPerWeek: settings.restDaysPerWeek,
     aimKmPerDay: settings.dailyTargetKm,
     event: ev ? { ...(ev as GoalEvent), weeksAway: Math.max(0, Math.floor(daysBetween(today, ev.date) / 7)) } : null,
+    focus: ev ? 'dated goal (event)' : 'general health: heart and fitness, no trip',
+    heartIntervals: settings.heartIntervals,
+    heartMinutesThisWeek: i.heart ?? null,
     ...(share ? { nextPeriodStart: i.nextPeriodStart ?? null } : {}),
   };
 }
