@@ -15,7 +15,7 @@ export function formatMinutes(s: number): string {
   return rest ? `${h} h ${rest} min` : `${h} h`;
 }
 
-/** e.g. "Walk 5 km (or ride 15 km)", "Move for 40 min", "20 min in Zone 2". */
+/** e.g. "Walk 5 km (or ride 15 km)", "Move for 40 min", "20 min in Zone 2+". */
 export function goalTitle(goal: GoalSpec, settings: Pick<Settings, 'rideFactor'>): string {
   switch (goal.kind) {
     case 'distance': {
@@ -28,7 +28,7 @@ export function goalTitle(goal: GoalSpec, settings: Pick<Settings, 'rideFactor'>
     case 'duration':
       return `Move for ${formatMinutes(goal.seconds)}`;
     case 'hr_zone':
-      return `${formatMinutes(goal.seconds)} in Zone ${goal.zone}`;
+      return `${formatMinutes(goal.seconds)} in Zone ${goal.zone}+`;
     case 'long_walk':
       return goal.ascentM
         ? `Long walk: ${formatKm(goal.meters)} with ${goal.ascentM} m of climb`
@@ -68,8 +68,8 @@ export function goalSubtitle(goal: GoalSpec, settings: Pick<Settings, 'maxHr'>):
     case 'duration':
       return 'Any exercise counts: recorded workouts, plus time with your heart rate up (zone 2+) outside them.';
     case 'hr_zone': {
-      const [lo, hi] = zoneRange(goal.zone, settings.maxHr);
-      return `Keep your heart rate at ${lo}–${hi} bpm during any exercise.`;
+      const [lo] = zoneRange(goal.zone, settings.maxHr);
+      return `Heart rate at ${lo}+ bpm (Zone ${goal.zone} or higher) during any exercise.`;
     }
     case 'long_walk':
       return 'This week’s key session: one walk, hike or run, not several added up.';

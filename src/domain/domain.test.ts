@@ -86,7 +86,7 @@ describe('format', () => {
   it('describes goals', () => {
     expect(goalTitle({ kind: 'distance', meters: 5000, suggestedSport: 'walk' }, settings)).toBe('Walk 5 km (or ride 15 km)');
     expect(goalTitle({ kind: 'duration', seconds: 2400 }, settings)).toBe('Move for 40 min');
-    expect(goalTitle({ kind: 'hr_zone', zone: 2, seconds: 1200 }, settings)).toBe('20 min in Zone 2');
+    expect(goalTitle({ kind: 'hr_zone', zone: 2, seconds: 1200 }, settings)).toBe('20 min in Zone 2+');
   });
 });
 

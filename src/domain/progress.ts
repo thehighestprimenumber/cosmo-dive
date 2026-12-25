@@ -1,7 +1,6 @@
 import { intervalsTarget, secondsAtOrAbove } from './intervals';
 import { toDateKey } from './dates';
 import type { Activity, DateKey, GoalSpec, Progress, Settings } from './types';
-import { secondsInZone } from './zones';
 
 /** Distance in walk-equivalent metres: rides count 1/rideFactor; dance and other moving workouts their time at your walking pace. */
 export function walkEquivalentMeters(a: Activity, rideFactor: number): number {
@@ -36,7 +35,7 @@ export function measure(
     case 'duration':
       return activities.reduce((s, a) => s + a.durationS, 0);
     case 'hr_zone':
-      return activities.reduce((s, a) => s + secondsInZone(a.hr, goal.zone, settings.maxHr), 0);
+      return activities.reduce((s, a) => s + secondsAtOrAbove(a.hr, goal.zone, settings.maxHr), 0);
     case 'long_walk':
       // One outing, not several added up (with a climb target, that same outing's climb).
       return bestLongWalk(goal, activities).value;
