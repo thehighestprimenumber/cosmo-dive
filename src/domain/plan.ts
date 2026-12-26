@@ -18,8 +18,10 @@ export type KeySession = {
   day: DateKey;
   /** The day it was first planned for (differs once moved). */
   plannedDay: DateKey;
-  /** The week ran out of free days before you could do it. */
+  /** The week ran out of free days before you could do it (or it was swapped, below). */
   dropped?: boolean;
+  /** Done another way on this day: you swapped it for another goal type (general-health mode). */
+  swapped?: DateKey;
   /** You (or the coach, with your OK) put it on this day: work days don't move it. */
   pinned?: boolean;
 };
@@ -159,10 +161,15 @@ export function moveSession(
 ): WeekPlan {
   const s = sessionById(plan, id);
   if (!s || !isMovable(s) || !freeDays(plan, today, todayDone, id).includes(to)) return plan;
-  return { ...plan, sessions: plan.sessions.map((x) => (x.id === id ? { ...x, day: to, dropped: false, ...(pin ? { pinned: true } : {}) } : x)) };
+  return { ...plan, sessions: plan.sessions.map((x) => (x.id === id ? { ...x, day: to, dropped: false, swapped: undefined, ...(pin ? { pinned: true } : {}) } : x)) };
 }
 
 /** Drop a session for this week (no free day left). */
+/** Replaced by today's goal of another type, sized as its equivalent: it doesn't move on. */
+export function swapSession(plan: WeekPlan, id: string, date: DateKey): WeekPlan {
+  return { ...plan, sessions: plan.sessions.map((x) => (x.id === id ? { ...x, dropped: true, swapped: date } : x)) };
+}
+
 export function dropSession(plan: WeekPlan, id: string): WeekPlan {
   return { ...plan, sessions: plan.sessions.map((x) => (x.id === id ? { ...x, dropped: true } : x)) };
 }
@@ -257,7 +264,7 @@ export function switchedAway(
 
 /** Puts that session back on its day (pinned, so work days don't move it). */
 export function restoreSession(plan: WeekPlan, id: string, date: DateKey): WeekPlan {
-  return { ...plan, sessions: plan.sessions.map((x) => (x.id === id ? { ...x, day: date, dropped: false, pinned: true } : x)) };
+  return { ...plan, sessions: plan.sessions.map((x) => (x.id === id ? { ...x, day: date, dropped: false, swapped: undefined, pinned: true } : x)) };
 }
 
 /**
@@ -278,7 +285,7 @@ export function placeSession(
   if (to < plan.week || to > addDays(plan.week, 6) || to < today || (to === today && todayDone)) return null;
   const other = plan.sessions.find((x) => x.id !== id && !x.dropped && x.day === to);
   if (other && !isMovable(other)) return null;
-  let next: WeekPlan = { ...plan, sessions: plan.sessions.map((x) => (x.id === id ? { ...x, day: to, dropped: false, pinned: true } : x)) };
+  let next: WeekPlan = { ...plan, sessions: plan.sessions.map((x) => (x.id === id ? { ...x, day: to, dropped: false, swapped: undefined, pinned: true } : x)) };
   let bumped: { id: string; kind: SessionKind; to: DateKey | null } | undefined;
   if (other) {
     const free = freeDays(next, today, todayDone, other.id).filter((d) => d !== to);

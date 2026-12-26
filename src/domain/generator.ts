@@ -86,6 +86,8 @@ export type GeneratorInput = {
   aerobic?: boolean;
   /** Yesterday was a very big day: today is a recovery day (these notes explain why). */
   recoveryNotes?: string[] | null;
+  /** Today replaces this week's key session (general-health mode): dayKm is that session's km. */
+  swapFor?: string;
 };
 
 /** Heart-rate goals: at most this much above your usual time in the zone… */
@@ -102,6 +104,8 @@ export function usualZoneSeconds(spec: RegularGoalSpec, recent: Activity[], sett
 
 /** Heart-rate goals ask for this share of the day's time in the zone. */
 const ZONE_SHARE = 0.5;
+/** In place of a key session: this share of its time with heart rate up (Zone 2+), any sport. */
+export const SWAP_ZONE_SHARE = 0.75;
 const DEFAULT_PACE_S_PER_M = 0.72; // 12:00 min/km
 
 export function generateGoal({
@@ -117,6 +121,7 @@ export function generateGoal({
   light,
   aerobic,
   recoveryNotes,
+  swapFor,
 }: GeneratorInput): DailyGoal {
   const windowStart = addDays(date, -LOOKBACK_DAYS);
   const recent = activities.filter((a) => {
@@ -132,7 +137,7 @@ export function generateGoal({
 
   let spec: RegularGoalSpec;
   if (kind === 'hr_zone') {
-    const zone: HrZone = !aerobic && !light && week % 2 === 1 && !recovery ? 3 : 2;
+    const zone: HrZone = !aerobic && !light && !swapFor && week % 2 === 1 && !recovery ? 3 : 2;
     spec = { kind, zone, seconds: 0 };
   } else if (kind === 'distance') {
     spec = { kind, meters: 0, suggestedSport: favouriteSport(recent) };
@@ -141,7 +146,7 @@ export function generateGoal({
   }
   const notes: string[] = [];
   // A recovery day, unless you picked a goal type yourself (then you want to move).
-  if (dayKm != null && recoveryNotes && !chosenKind) {
+  if (dayKm != null && recoveryNotes && !chosenKind && !swapFor) {
     return {
       date,
       goal: { kind: 'duration', seconds: RECOVERY_MINUTES * 60 },
@@ -150,7 +155,7 @@ export function generateGoal({
     };
   }
   if (dayKm != null) {
-    return fromWeeklyPlan({ date, spec, dayKm, recent, settings, readiness, chosen: !!chosenKind, planNotes, light, aerobic });
+    return fromWeeklyPlan({ date, spec, dayKm, recent, settings, readiness, chosen: !!chosenKind, planNotes, light, aerobic, swapFor });
   }
   if (chosenKind) notes.push('You picked this goal type for today.');
   const fmt = (v: number) => (kind === 'distance' ? formatKm(v) : formatMinutes(v));
@@ -264,20 +269,30 @@ function fromWeeklyPlan(p: {
   planNotes: string[];
   light?: boolean;
   aerobic?: boolean;
+  swapFor?: GeneratorInput['swapFor'];
 }): DailyGoal {
   const { date, dayKm, recent, readiness } = p;
   let spec = p.spec;
   if (p.light && spec.kind === 'hr_zone') spec = { ...spec, zone: 2 };
   const pace = walkingPace(recent) ?? DEFAULT_PACE_S_PER_M;
-  const notes = [...(p.chosen ? ['You picked this goal type for today.'] : []), ...p.planNotes];
+  const swapName = p.swapFor === 'brisk_walk' ? 'brisk walk' : 'long walk';
+  const notes = [
+    ...(p.swapFor
+      ? [`🔁 In place of this week’s ${swapName} (${formatKm(dayKm * 1000)}): the same effort in any sport, so it doesn’t move to another day.`]
+      : p.chosen
+        ? ['You picked this goal type for today.']
+        : []),
+    ...p.planNotes,
+  ];
   const kind = spec.kind;
   let base: number;
   if (kind === 'distance') base = dayKm * 1000;
   else if (kind === 'duration') base = dayKm * 1000 * pace;
-  else base = dayKm * 1000 * pace * (p.aerobic ? AEROBIC_ZONE_SHARE : ZONE_SHARE);
+  else base = dayKm * 1000 * pace * (p.swapFor ? SWAP_ZONE_SHARE : p.aerobic ? AEROBIC_ZONE_SHARE : ZONE_SHARE);
   // Heart-rate goals: at most a step (25%) above your usual time in that zone, so the plan's
-  // km don't turn into far more zone time than you really do.
-  if (spec.kind === 'hr_zone') {
+  // km don't turn into far more zone time than you really do. Not for a key session's swap:
+  // that one is the key session's effort.
+  if (spec.kind === 'hr_zone' && !p.swapFor) {
     const usual = usualZoneSeconds(spec, recent, p.settings);
     const cap = usual != null ? Math.max(ZONE_MIN_S, usual * ZONE_STEP) : ZONE_START_S;
     if (base > cap) {
@@ -301,7 +316,7 @@ function fromWeeklyPlan(p: {
     target *= readiness.factor;
     notes.push(...readiness.notes);
   }
-  const boss = isBossDay(date) && !p.light;
+  const boss = isBossDay(date) && !p.light && !p.swapFor;
   if (boss) {
     target *= BOSS_FACTOR;
     notes.push(`⚔️ Boss day: 25% harder, worth ${XP.boss} XP.`);

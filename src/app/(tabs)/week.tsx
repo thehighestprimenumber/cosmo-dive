@@ -325,7 +325,9 @@ function WeekList({ plan }: { plan: WeekPlan }) {
       })}
       {dropped.map((s) => (
         <Text key={s.id} style={[styles.hint, { marginTop: 8 }]}>
-          {SESSION_LABEL[s.kind]} skipped this week: no free day was left.
+          {s.swapped
+            ? `🔁 ${SESSION_LABEL[s.kind]} done another way on ${dayName(s.swapped)} (same effort, any sport).`
+            : `${SESSION_LABEL[s.kind]} skipped this week: no free day was left.`}
           {Array.from({ length: 7 }, (_, k) => addDays(plan.week, k))
             .filter((x) => !!placeSession(plan, s.id, x, today, todayDone))
             .map((x) => (

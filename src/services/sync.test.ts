@@ -258,13 +258,41 @@ describe('refresh', () => {
       expect(thu.todayGoal?.kind).toBe('brisk_walk');
       expect(thu.forwarded.map((x) => x.kind)).toEqual(['brisk_walk']);
 
-      const switched = await refresh(db, sourceOf([]), s, {
+      // Training for a dated goal: switching moves the session on.
+      const withEvent = { ...s, event: { name: 'Hike', km: 15, date: '2027-03-01' } };
+      const switched = await refresh(db, sourceOf([]), withEvent, {
         now: at(addDays(MON, 3), 10),
         regenerateToday: true,
         todayKind: 'duration',
       });
       expect(switched.todayGoal?.kind).toBe('duration');
       expect(switched.plan.sessions.find((x) => x.id === 'brisk')?.day).toBe(addDays(MON, 4));
+    });
+
+    it('general health: switching the long walk to a ride replaces it, sized as the long walk', async () => {
+      const { saveWeekPlan } = await import('../data/db');
+      const db = fakeDb();
+      await migrate(db);
+      await saveWeekPlan(db, plan(addDays(MON, 2), addDays(MON, 4)));
+      const before = await refresh(db, sourceOf([]), s, { now: at(addDays(MON, 2), 9) });
+      expect(before.todayGoal?.kind).toBe('long_walk');
+      const longM = (before.todayGoal as { meters: number }).meters;
+      const swapped = await refresh(db, sourceOf([]), s, {
+        now: at(addDays(MON, 2), 10),
+        regenerateToday: true,
+        todayKind: 'duration',
+      });
+      expect(swapped.todayGoal?.kind).toBe('duration');
+      // About the long walk's time at the default walking pace (0.72 s/m).
+      expect((swapped.todayGoal as { seconds: number }).seconds).toBeGreaterThan(longM * 0.72 * 0.8);
+      expect(swapped.todayNotes.join(' ')).toContain('In place of this week’s long walk');
+      const long = swapped.plan.sessions.find((x) => x.id === 'long')!;
+      expect(long.dropped).toBe(true);
+      expect(long.swapped).toBe(addDays(MON, 2));
+      // Next day: it doesn't come back.
+      const thu = await refresh(db, sourceOf([]), s, { now: at(addDays(MON, 3), 9) });
+      expect(thu.todayGoal?.kind).not.toBe('long_walk');
+      expect(thu.forwarded).toEqual([]);
     });
 
     it('moving a key session onto today replaces today\'s goal', async () => {

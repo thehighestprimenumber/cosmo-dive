@@ -21,6 +21,7 @@ import { cycleInfo, isPeriodWeek, nextPeriod, type Period } from '../domain/cycl
 import { hasElevationData, longWalkClimb, typicalClimbPerKm } from '../domain/elevation';
 import {
   dropSession,
+  swapSession,
   forwardMissed,
   RESTORE_DAYS,
   isSessionGoal,
@@ -426,8 +427,14 @@ export async function refresh(
   let switchedFrom: string | undefined;
   if (opts.todayKind && todaysSession && isMovable(todaysSession)) {
     switchedFrom = todaysSession.id;
+    // General health (no dated goal): today's goal replaces it, sized as its equivalent.
+    // Training for a date: it moves on to the next free day.
     const to = freeDays(plan, today, true, todaysSession.id)[0];
-    plan = to ? moveSession(plan, todaysSession.id, to, today, true) : dropSession(plan, todaysSession.id);
+    plan = !settings.event
+      ? swapSession(plan, todaysSession.id, today)
+      : to
+        ? moveSession(plan, todaysSession.id, to, today, true)
+        : dropSession(plan, todaysSession.id);
     await saveWeekPlan(db, plan);
   }
   // Next week's plan from Sunday evening, so you can arrange it before Monday.
@@ -457,7 +464,8 @@ export async function refresh(
     return v >= 1000 ? v / 1000 : null;
   };
   const splitOf = (p: WeekPlan) => {
-    const live = p.sessions.filter((x) => !x.dropped);
+    // A swapped session was done another way: it keeps its share of the week.
+    const live = p.sessions.filter((x) => !x.dropped || x.swapped);
     return weekSplit(
       p.volume!,
       settings.restDaysPerWeek,
@@ -600,8 +608,13 @@ export async function refresh(
           });
         } else {
           // Mid-week rebalancing: what's left of the week over the days left.
-          const doneKm = weekKm(activities, monday, rf, addDays(date, -1));
+          // A key session swapped for a ride (and done) counts as its km, not the ride's walk-equivalent.
+          const swapCredit = dayPlan.sessions
+            .filter((x) => x.swapped && x.swapped >= monday && x.swapped < date && doneOn(x.swapped))
+            .reduce((t, x) => t + Math.max(0, keyKm(x, split) - weekKm(activities, x.swapped!, rf, x.swapped!)), 0);
+          const doneKm = weekKm(activities, monday, rf, addDays(date, -1)) + swapCredit;
           const keyAhead = dayPlan.sessions.filter((x) => !x.dropped && x.day >= date);
+          const swapped = dayPlan.sessions.find((x) => x.swapped === date);
           const dayKm = rebalancedDayKm({
             plannedDayKm: split.regularDayKm,
             weekKm: weekTargetKm(dayPlan),
@@ -614,9 +627,9 @@ export async function refresh(
           const workDay = busy.includes(date);
           const coachLight = date === today && settings.coachToday?.date === today ? settings.coachToday : null;
           const shareKm =
-            Math.round(dayKm * (workDay ? WORK_DAY : 1) * (coachLight ? coachLight.factor : 1) * 10) / 10;
+            Math.round((swapped ? keyKm(swapped, split) : dayKm * (workDay ? WORK_DAY : 1)) * (coachLight ? coachLight.factor : 1) * 10) / 10;
           const planNotes = [
-            `This week: ${weekTargetKm(dayPlan)} km (${Math.round(doneKm * 10) / 10} done so far). Today’s share: ${shareKm} km.`,
+            `This week: ${weekTargetKm(dayPlan)} km (${Math.round(doneKm * 10) / 10} done so far). ${swapped ? `Today: the key session’s ${shareKm} km.` : `Today’s share: ${shareKm} km.`}`,
             ...(workDay ? ['Work day (from your calendar): half a regular day, not made up on other days.'] : []),
             ...(coachLight
               ? [
@@ -645,6 +658,7 @@ export async function refresh(
             // A day the coach adjusted with you is an easy one (zone 2, no boss).
             light: !!volume.light || !!coachLight,
             aerobic: isAerobicPhase(date, settings.event),
+            swapFor: swapped?.kind,
           });
         }
       } else {
