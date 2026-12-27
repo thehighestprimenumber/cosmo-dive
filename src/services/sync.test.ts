@@ -32,7 +32,7 @@ function sourceOf(acts: Activity[]): ActivitySource {
   };
 }
 
-const settings: Settings = { ...DEFAULT_SETTINGS, restDaysPerWeek: 2, startDate: '2026-11-02', onboarded: true, strengthInGoal: false };
+const settings: Settings = { ...DEFAULT_SETTINGS, restDaysPerWeek: 2, startDate: '2026-11-02', onboarded: true, strengthInGoal: false, anySport: false };
 
 describe('refresh', () => {
   it('back-fills one goal per day, never rewrites them, and builds a streak', async () => {
@@ -267,6 +267,25 @@ describe('refresh', () => {
       });
       expect(switched.todayGoal?.kind).toBe('duration');
       expect(switched.plan.sessions.find((x) => x.id === 'brisk')?.day).toBe(addDays(MON, 4));
+    });
+
+    it('general health, any sport: the key sessions are long cardio (time) and intensity (Zone 3+)', async () => {
+      const { saveWeekPlan } = await import('../data/db');
+      const db = fakeDb();
+      const W = '2026-12-07'; // not the month's challenge week
+      const wk = (l: string, b: string) => ({ ...plan(l, b), week: W });
+      await migrate(db);
+      await saveWeekPlan(db, wk(addDays(W, 2), addDays(W, 4)));
+      const h = { ...s, anySport: true };
+      const wed = await refresh(db, sourceOf([]), h, { now: at(addDays(W, 2), 9) });
+      expect(wed.todayGoal?.kind).toBe('duration');
+      expect(wed.todayNotes.join(' ')).toContain('Long cardio');
+      const again = await refresh(db, sourceOf([]), h, { now: at(addDays(W, 2), 10), regenerateToday: true });
+      expect(again.todayGoal).toEqual(wed.todayGoal);
+      expect(again.plan.sessions.find((x) => x.id === 'long')?.dropped).toBeFalsy();
+      const fri = await refresh(db, sourceOf([]), h, { now: at(addDays(W, 4), 9) });
+      expect(fri.todayGoal?.kind).toBe('hr_zone'); // Zone 3+, or Zone 2+ on a light week like this one
+      expect(fri.todayNotes.join(' ')).toContain('Intensity');
     });
 
     it('general health: switching the long walk to a ride replaces it, sized as the long walk', async () => {

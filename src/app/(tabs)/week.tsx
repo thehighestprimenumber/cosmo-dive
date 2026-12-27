@@ -22,6 +22,14 @@ const SESSION_LABEL: Record<SessionKind, string> = {
   trek_day: '🏔️ Trek day',
 };
 
+/** General health, any sport: the key sessions aren't walks. */
+const HEALTH_LABEL: Partial<Record<SessionKind, string>> = {
+  long_walk: '🌿 Long cardio',
+  brisk_walk: '⚡ Intensity',
+};
+const labelFor = (k: SessionKind, s: { event?: unknown; anySport?: boolean } | null | undefined) =>
+  (s && !s.event && s.anySport ? HEALTH_LABEL[k] : undefined) ?? SESSION_LABEL[k];
+
 const dayName = (d: DateKey) =>
   new Date(d + 'T12:00:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -127,6 +135,13 @@ function VolumeCard() {
           Health shares elevation with Health Connect.
         </Text>
       ) : null}
+      {!settings.event && settings.anySport && (
+        <Text style={[styles.hint, { marginTop: 4 }]}>
+          🩺 Health focus: any sport counts. The week’s two key sessions are 🌿 long cardio (time, any sport) and ⚡
+          intensity (minutes with your heart rate up). Heart minutes are the main goal; km are just the yardstick for how
+          much you move (rides count at 1/{settings.rideFactor}).
+        </Text>
+      )}
       <Text style={[styles.hint, { marginTop: 4 }]}>
         Heading to {volume.destinationKm} km a week, at most +10% a week. Days adapt to what you’ve done: do more
         today and the rest of the week gets lighter.
@@ -217,9 +232,10 @@ function WeekList({ plan }: { plan: WeekPlan }) {
                       ? '🏆 Monthly challenge walk'
                       : goal && goal.kind === 'intervals'
                         ? `${goalEmoji(goal)} ${goalTitle(goal, settings)}`
-                        : SESSION_LABEL[session.kind]}
+                        : labelFor(session.kind, settings)}
                     {session.kind === 'trek_day' ? ` ${trekIndex(session)}` : ''}
                     {goal && 'meters' in goal ? ` · ${isFuture ? 'about ' : ''}${formatValue(goal, goal.meters)}` : ''}
+                    {goal && (goal.kind === 'duration' || goal.kind === 'hr_zone') ? ` · ${goalTitle(goal, settings)}` : ''}
                     {goal && goal.kind === 'long_walk' && goal.ascentM ? `, ⛰️ ${goal.ascentM} m` : ''}
                     {goal && goal.kind === 'brisk_walk' ? ` (~${formatMinutes(briskSeconds(goal))})` : ''}
                     {goal && walkMeters(goal) != null && d >= today ? <MapLink km={walkMeters(goal)! / 1000} kind={goal.kind} /> : null}
@@ -266,13 +282,13 @@ function WeekList({ plan }: { plan: WeekPlan }) {
                   if (!away) return null;
                   return (
                     <Text style={styles.hint}>
-                      You switched this day’s goal: the {SESSION_LABEL[away.kind].toLowerCase()} moved on.{' '}
+                      You switched this day’s goal: the {labelFor(away.kind, settings).toLowerCase()} moved on.{' '}
                       <Text
                         style={{ color: colors.accent, fontWeight: '700' }}
                         onPress={() =>
                           Alert.alert(
                             'Back to the planned goal?',
-                            `${dayName(d)}’s goal goes back to the ${SESSION_LABEL[away.kind].toLowerCase()} and is checked again with what you did that day, even if it was already complete.`,
+                            `${dayName(d)}’s goal goes back to the ${labelFor(away.kind, settings).toLowerCase()} and is checked again with what you did that day, even if it was already complete.`,
                             [
                               { text: 'Cancel', style: 'cancel' },
                               { text: 'Put it back', onPress: () => void refresh({ restoreDay: d }) },
@@ -326,7 +342,7 @@ function WeekList({ plan }: { plan: WeekPlan }) {
       {dropped.map((s) => (
         <Text key={s.id} style={[styles.hint, { marginTop: 8 }]}>
           {s.swapped
-            ? `🔁 ${SESSION_LABEL[s.kind]} done another way on ${dayName(s.swapped)} (same effort, any sport).`
+            ? `🔁 ${labelFor(s.kind, settings)} done another way on ${dayName(s.swapped)} (same effort, any sport).`
             : `${SESSION_LABEL[s.kind]} skipped this week: no free day was left.`}
           {Array.from({ length: 7 }, (_, k) => addDays(plan.week, k))
             .filter((x) => !!placeSession(plan, s.id, x, today, todayDone))

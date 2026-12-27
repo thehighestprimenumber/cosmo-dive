@@ -2,6 +2,20 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-27: general health, any sport: key sessions aren't walks
+
+The owner wants varied goals (time, intensity, bike or walk) instead of a walking plan.
+
+| Topic | Decision | Why / how to change |
+|---|---|---|
+| Switch | Settings → "🩺 Any sport (general health)", **on by default**; applies only with no dated goal | `settings.anySport` |
+| Long session | 🌿 Long cardio: a time goal, the long walk's km at your walking pace, any sport. No boss, no recovery-day swap | `keyAs: 'long'` in `generateGoal` |
+| Second session | ⚡ Intensity: minutes in Zone 3+ (Zone 2+ on light weeks), 40% of the brisk walk's time, capped at a step over your usual Zone 3 time, so it builds slowly. With heart-health intervals on: the intervals, as before | `keyAs: 'intensity'`, `INTENSITY_SHARE` |
+| Challenge | The monthly 🏆 challenge stays a walk (a planned big outing with its calendar block) | `longNotes(...).challenge` check in `refresh` |
+| Regular days | Unchanged: they already rotate time, heart rate and distance (walk or ride) | `kindForDay` |
+| Week's km | Still the yardstick behind the plan; a key session done in any sport counts its full km for the rest of the week | `creditDay` in `refresh` |
+| Rules version | `PLAN_VERSION` 18 | Today's goal is remade unless done |
+
 ## 2026-12-25: the coach in general-health mode
 
 | Topic | Decision | Why / how to change |

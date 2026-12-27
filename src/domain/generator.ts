@@ -25,7 +25,7 @@ import type {
  * that created them, so old history never gets silently reinterpreted, and
  * goals from older versions are never used as a starting point.
  */
-export const PLAN_VERSION = 17;
+export const PLAN_VERSION = 18;
 
 /** How far back "your typical day" looks. */
 export const LOOKBACK_DAYS = 90;
@@ -88,6 +88,11 @@ export type GeneratorInput = {
   recoveryNotes?: string[] | null;
   /** Today replaces this week's key session (general-health mode): dayKm is that session's km. */
   swapFor?: string;
+  /**
+   * General-health mode: this day is a key session as any sport. 'long': its time
+   * at your walking pace, any sport. 'intensity': minutes in Zone 3+ (gradual).
+   */
+  keyAs?: 'long' | 'intensity';
 };
 
 /** Heart-rate goals: at most this much above your usual time in the zone… */
@@ -106,6 +111,8 @@ export function usualZoneSeconds(spec: RegularGoalSpec, recent: Activity[], sett
 const ZONE_SHARE = 0.5;
 /** In place of a key session: this share of its time with heart rate up (Zone 2+), any sport. */
 export const SWAP_ZONE_SHARE = 0.75;
+/** The intensity key session: this share of the brisk walk's time in Zone 3+ (capped by your usual, below). */
+const INTENSITY_SHARE = 0.4;
 const DEFAULT_PACE_S_PER_M = 0.72; // 12:00 min/km
 
 export function generateGoal({
@@ -122,6 +129,7 @@ export function generateGoal({
   aerobic,
   recoveryNotes,
   swapFor,
+  keyAs,
 }: GeneratorInput): DailyGoal {
   const windowStart = addDays(date, -LOOKBACK_DAYS);
   const recent = activities.filter((a) => {
@@ -137,7 +145,8 @@ export function generateGoal({
 
   let spec: RegularGoalSpec;
   if (kind === 'hr_zone') {
-    const zone: HrZone = !aerobic && !light && !swapFor && week % 2 === 1 && !recovery ? 3 : 2;
+    const zone: HrZone =
+      keyAs === 'intensity' ? (light ? 2 : 3) : !aerobic && !light && !swapFor && !keyAs && week % 2 === 1 && !recovery ? 3 : 2;
     spec = { kind, zone, seconds: 0 };
   } else if (kind === 'distance') {
     spec = { kind, meters: 0, suggestedSport: favouriteSport(recent) };
@@ -146,7 +155,7 @@ export function generateGoal({
   }
   const notes: string[] = [];
   // A recovery day, unless you picked a goal type yourself (then you want to move).
-  if (dayKm != null && recoveryNotes && !chosenKind && !swapFor) {
+  if (dayKm != null && recoveryNotes && !chosenKind && !swapFor && !keyAs) {
     return {
       date,
       goal: { kind: 'duration', seconds: RECOVERY_MINUTES * 60 },
@@ -155,7 +164,7 @@ export function generateGoal({
     };
   }
   if (dayKm != null) {
-    return fromWeeklyPlan({ date, spec, dayKm, recent, settings, readiness, chosen: !!chosenKind, planNotes, light, aerobic, swapFor });
+    return fromWeeklyPlan({ date, spec, dayKm, recent, settings, readiness, chosen: !!chosenKind, planNotes, light, aerobic, swapFor, keyAs });
   }
   if (chosenKind) notes.push('You picked this goal type for today.');
   const fmt = (v: number) => (kind === 'distance' ? formatKm(v) : formatMinutes(v));
@@ -270,6 +279,7 @@ function fromWeeklyPlan(p: {
   light?: boolean;
   aerobic?: boolean;
   swapFor?: GeneratorInput['swapFor'];
+  keyAs?: GeneratorInput['keyAs'];
 }): DailyGoal {
   const { date, dayKm, recent, readiness } = p;
   let spec = p.spec;
@@ -278,6 +288,11 @@ function fromWeeklyPlan(p: {
   const swapName = p.swapFor === 'brisk_walk' ? 'brisk walk' : 'long walk';
   const notes = [
     ...(p.chosen ? ['You picked this goal type for today.'] : []),
+    ...(p.keyAs === 'long'
+      ? [`🌿 Long cardio, this week’s long session: any sport (walk, ride, dance, kayak…), the time a ${formatKm(dayKm * 1000)} walk takes you.`]
+      : p.keyAs === 'intensity'
+        ? ['⚡ Intensity, this week’s second key session: minutes with your heart rate up, any sport (brisk or uphill walk, a ride with some push, dancing). Builds slowly from your usual.']
+        : []),
     ...(p.swapFor
       ? [`🔁 In place of this week’s ${swapName} (${formatKm(dayKm * 1000)}): the same effort in any sport, so it doesn’t move to another day.`]
       : []),
@@ -287,7 +302,7 @@ function fromWeeklyPlan(p: {
   let base: number;
   if (kind === 'distance') base = dayKm * 1000;
   else if (kind === 'duration') base = dayKm * 1000 * pace;
-  else base = dayKm * 1000 * pace * (p.swapFor ? SWAP_ZONE_SHARE : p.aerobic ? AEROBIC_ZONE_SHARE : ZONE_SHARE);
+  else base = dayKm * 1000 * pace * (p.keyAs === 'intensity' ? INTENSITY_SHARE : p.swapFor ? SWAP_ZONE_SHARE : p.aerobic ? AEROBIC_ZONE_SHARE : ZONE_SHARE);
   // Heart-rate goals: at most a step (25%) above your usual time in that zone, so the plan's
   // km don't turn into far more zone time than you really do. Not for a key session's swap:
   // that one is the key session's effort.
@@ -315,7 +330,7 @@ function fromWeeklyPlan(p: {
     target *= readiness.factor;
     notes.push(...readiness.notes);
   }
-  const boss = isBossDay(date) && !p.light && !p.swapFor;
+  const boss = isBossDay(date) && !p.light && !p.swapFor && !p.keyAs;
   if (boss) {
     target *= BOSS_FACTOR;
     notes.push(`⚔️ Boss day: 25% harder, worth ${XP.boss} XP.`);

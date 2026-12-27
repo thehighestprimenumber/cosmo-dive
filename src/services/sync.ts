@@ -543,7 +543,12 @@ export async function refresh(
   const todaysKey = sessionOn(plan, today);
   const haveKind = todays?.goal?.kind;
   const isKey = (k?: string) => k === 'long_walk' || k === 'brisk_walk' || k === 'intervals';
-  const planMismatch = !!todays && (todaysKey ? !isSessionGoal(todaysKey.kind, haveKind) : isKey(haveKind));
+  const asKey = todays?.meta?.key;
+  const planMismatch =
+    !!todays &&
+    (todaysKey
+      ? !(isSessionGoal(todaysKey.kind, haveKind) || asKey === todaysKey.kind)
+      : isKey(haveKind) || !!asKey);
 
   if (todays && (mayReplaceToday || planMismatch)) {
     const doneAlready = todays.goal
@@ -591,6 +596,28 @@ export async function refresh(
               ],
             },
           };
+        } else if (
+          key &&
+          !settings.event &&
+          settings.anySport &&
+          (key.kind === 'long_walk' || key.kind === 'brisk_walk') &&
+          !longNotes(dayPlan, key.kind).challenge
+        ) {
+          // General health: the key sessions as any sport. Long cardio (time), and intensity (Zone 3+ minutes).
+          const g = generateGoal({
+            date,
+            settings,
+            activities,
+            history,
+            statuses,
+            readiness,
+            kind: key.kind === 'long_walk' ? 'duration' : 'hr_zone',
+            dayKm: keyKm(key, split),
+            planNotes: volume.notes,
+            light: !!volume.light,
+            keyAs: key.kind === 'long_walk' ? 'long' : 'intensity',
+          });
+          daily = { ...g, meta: { ...(g.meta ?? { base: 0, notes: [] }), key: key.kind } };
         } else if (key) {
           daily = generateKeySession({
             date,
@@ -609,9 +636,12 @@ export async function refresh(
         } else {
           // Mid-week rebalancing: what's left of the week over the days left.
           // A key session swapped for a ride (and done) counts as its km, not the ride's walk-equivalent.
+          // General health: a key session done in any sport counts the same way.
+          const creditDay = (x: KeySession) => x.swapped ?? (!settings.event && settings.anySport && !x.dropped ? x.day : undefined);
           const swapCredit = dayPlan.sessions
-            .filter((x) => x.swapped && x.swapped >= monday && x.swapped < date && doneOn(x.swapped))
-            .reduce((t, x) => t + Math.max(0, keyKm(x, split) - weekKm(activities, x.swapped!, rf, x.swapped!)), 0);
+            .map((x) => [x, creditDay(x)] as const)
+            .filter(([, d]) => !!d && d >= monday && d < date && doneOn(d))
+            .reduce((t, [x, d]) => t + Math.max(0, keyKm(x, split) - weekKm(activities, d!, rf, d!)), 0);
           const doneKm = weekKm(activities, monday, rf, addDays(date, -1)) + swapCredit;
           const keyAhead = dayPlan.sessions.filter((x) => !x.dropped && x.day >= date);
           const swapped = dayPlan.sessions.find((x) => x.swapped === date);

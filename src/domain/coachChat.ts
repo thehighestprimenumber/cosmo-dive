@@ -188,6 +188,7 @@ export function buildChatContext(i: ChatContextInput) {
     event: ev ? { ...(ev as GoalEvent), weeksAway: Math.max(0, Math.floor(daysBetween(today, ev.date) / 7)) } : null,
     focus: ev ? 'dated goal (event)' : 'general health: heart and fitness, no trip',
     heartIntervals: settings.heartIntervals,
+    anySport: !ev && settings.anySport,
     heartMinutesThisWeek: i.heart ?? null,
     ...(share ? { nextPeriodStart: i.nextPeriodStart ?? null } : {}),
   };

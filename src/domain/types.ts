@@ -99,6 +99,8 @@ export type GoalMeta = {
   strength?: { focus: 'lower' | 'upper' | 'full'; minutes: number };
   /** You picked another goal type that day: the key session (id) that moved on. */
   switchedFrom?: string;
+  /** General-health mode: this time / heart-rate goal is the week's key session of this kind. */
+  key?: 'long_walk' | 'brisk_walk';
 };
 
 /**
@@ -200,6 +202,8 @@ export type Settings = {
   strengthInGoal: boolean;
   /** Heart-health intervals: the weekly brisk walk becomes intervals building very gradually from Zone 3 to Zone 4. */
   heartIntervals: boolean;
+  /** With no dated goal: the key sessions as any sport (long cardio by time, intensity by heart rate). */
+  anySport: boolean;
 };
 
 export const DEFAULT_SETTINGS: Omit<Settings, 'startDate'> = {
@@ -238,6 +242,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'startDate'> = {
   watchStrengthImported: [],
   strengthInGoal: true,
   heartIntervals: false,
+  anySport: true,
 };
 
 export type Progress = {
