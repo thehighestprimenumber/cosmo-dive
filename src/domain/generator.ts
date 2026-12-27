@@ -277,11 +277,10 @@ function fromWeeklyPlan(p: {
   const pace = walkingPace(recent) ?? DEFAULT_PACE_S_PER_M;
   const swapName = p.swapFor === 'brisk_walk' ? 'brisk walk' : 'long walk';
   const notes = [
+    ...(p.chosen ? ['You picked this goal type for today.'] : []),
     ...(p.swapFor
       ? [`🔁 In place of this week’s ${swapName} (${formatKm(dayKm * 1000)}): the same effort in any sport, so it doesn’t move to another day.`]
-      : p.chosen
-        ? ['You picked this goal type for today.']
-        : []),
+      : []),
     ...p.planNotes,
   ];
   const kind = spec.kind;

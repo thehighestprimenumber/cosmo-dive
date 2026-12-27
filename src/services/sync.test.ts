@@ -289,6 +289,15 @@ describe('refresh', () => {
       const long = swapped.plan.sessions.find((x) => x.id === 'long')!;
       expect(long.dropped).toBe(true);
       expect(long.swapped).toBe(addDays(MON, 2));
+      // Redone later (the coach, new rules, sleep): still the picked type, still the swap.
+      const again = await refresh(db, sourceOf([]), s, { now: at(addDays(MON, 2), 12), regenerateToday: true });
+      expect(again.todayGoal).toEqual(swapped.todayGoal);
+      // Picking another type again on the same day keeps it a swap.
+      const ride = await refresh(db, sourceOf([]), s, { now: at(addDays(MON, 2), 13), regenerateToday: true, todayKind: 'hr_zone' });
+      expect(ride.todayGoal?.kind).toBe('hr_zone');
+      expect(ride.todayNotes.join(' ')).toContain('In place of this week’s long walk');
+      const later = await refresh(db, sourceOf([]), s, { now: at(addDays(MON, 2), 14), regenerateToday: true });
+      expect(later.todayGoal?.kind).toBe('hr_zone');
       // Next day: it doesn't come back.
       const thu = await refresh(db, sourceOf([]), s, { now: at(addDays(MON, 3), 9) });
       expect(thu.todayGoal?.kind).not.toBe('long_walk');

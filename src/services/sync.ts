@@ -275,7 +275,7 @@ export async function refresh(
   // A goal type you picked for today survives today's goal being redone (new rules, sleep, coach).
   const pickedToday =
     todays?.goal && ['distance', 'duration', 'hr_zone'].includes(todays.goal.kind) &&
-    todays.meta?.notes.includes('You picked this goal type for today.')
+    (todays.meta?.notes.includes('You picked this goal type for today.') || !!todays.meta?.switchedFrom)
       ? (todays.goal.kind as RegularKind)
       : undefined;
   const mayReplaceToday =
@@ -690,7 +690,9 @@ export async function refresh(
           },
         };
       }
-      if (date === today && switchedFrom) daily = { ...daily, meta: { ...(daily.meta ?? { base: 0, notes: [] }), switchedFrom } };
+      // Remember which key session today's goal replaced, also when today's goal is redone later.
+      const fromSession = date === today ? (switchedFrom ?? todays?.meta?.switchedFrom) : undefined;
+      if (fromSession) daily = { ...daily, meta: { ...(daily.meta ?? { base: 0, notes: [] }), switchedFrom: fromSession } };
       await insertGoal(db, daily);
       goals.set(date, daily);
     }
