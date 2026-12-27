@@ -184,7 +184,7 @@ function WeekList({ plan }: { plan: WeekPlan }) {
   const challengeNote = !isThisWeek
     ? ''
     : challenge
-      ? `🏆 This week has the month’s challenge walk${byCycle ? ' (your high-energy week)' : ''}.`
+      ? `🏆 This week has the month’s challenge${!settings.event && settings.anySport ? ' (any sport)' : ' walk'}${byCycle ? ' (your high-energy week)' : ''}.`
       : thisMonth > plan.week
         ? `🏆 This month’s challenge: the week of ${dayName(thisMonth)}${byCycle ? ', your high-energy week' : ''}.`
         : '';
@@ -229,7 +229,9 @@ function WeekList({ plan }: { plan: WeekPlan }) {
                 {session ? (
                   <Text style={styles.body}>
                     {session.kind === 'long_walk' && challenge
-                      ? '🏆 Monthly challenge walk'
+                      ? !settings.event && settings.anySport
+                        ? '🏆 Monthly challenge (any sport)'
+                        : '🏆 Monthly challenge walk'
                       : goal && goal.kind === 'intervals'
                         ? `${goalEmoji(goal)} ${goalTitle(goal, settings)}`
                         : labelFor(session.kind, settings)}
@@ -628,6 +630,7 @@ function WeatherCard() {
 function UpcomingChallenges() {
   const { snapshot, settings } = useApp();
   if (!snapshot || !settings || !snapshot.challenge.next.length) return null;
+  const anySport = !settings.event && settings.anySport;
   const block = async (c: UpcomingChallenge) => {
     const t = snapshot.usualTime ?? { hour: 9, minute: 0 };
     const start = new Date(`${c.day}T${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}:00`);
@@ -635,10 +638,14 @@ function UpcomingChallenges() {
     const end = new Date(start.getTime() + (c.minutes + 30) * 60_000);
     const r = await addEventWithForm(
       {
-        title: `🏆 Challenge walk, ${c.km} km`,
+        title: anySport ? `🏆 Challenge, ${formatMinutes(c.minutes * 60)} any sport` : `🏆 Challenge walk, ${c.km} km`,
         start,
         end,
-        notes: `Daily Spark monthly challenge: ${c.confirmed ? '' : 'about '}${c.km} km, about ${formatMinutes(c.minutes * 60)} walking at your pace, plus breaks.${c.confirmed ? '' : ' An estimate: the day and km are confirmed the Sunday before.'}`,
+        notes: `Daily Spark monthly challenge: ${
+          anySport
+            ? `${c.confirmed ? '' : 'about '}${formatMinutes(c.minutes * 60)} of any sport (a ${c.km} km walk at your pace), plus breaks.`
+            : `${c.confirmed ? '' : 'about '}${c.km} km, about ${formatMinutes(c.minutes * 60)} walking at your pace, plus breaks.`
+        }${c.confirmed ? '' : ' An estimate: the day and km are confirmed the Sunday before.'}`,
       },
       settings.workCalendars,
     ).catch(() => 'error' as const);
@@ -658,7 +665,7 @@ function UpcomingChallenges() {
               </Text>
               {' · '}
               {c.confirmed ? '' : '~'}
-              {c.km} km · ~{formatMinutes(c.minutes * 60)}
+              {anySport ? `${formatMinutes(c.minutes * 60)} any sport (≈ ${c.km} km walk)` : `${c.km} km · ~${formatMinutes(c.minutes * 60)}`}
             </Text>
             <Text style={styles.hint}>{c.confirmed ? 'In the plan' : 'Estimate: confirmed the Sunday before'}</Text>
           </View>
@@ -668,8 +675,8 @@ function UpcomingChallenges() {
         </View>
       ))}
       <Text style={styles.hint}>
-        Estimates use your usual long-walk day and this week’s level. Time is walking at your pace; the event adds half an
-        hour for breaks. Move a challenge from the challenge week (or ask the coach).
+        Estimates use your usual long-walk day and this week’s level. Time is walking at your pace
+        {anySport ? ' (ride, dance or walk it, in one outing or a few)' : ''}; the event adds half an hour for breaks. Move a challenge from the challenge week (or ask the coach).
       </Text>
     </Card>
   );

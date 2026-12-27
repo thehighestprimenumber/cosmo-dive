@@ -11,7 +11,7 @@ The owner wants varied goals (time, intensity, bike or walk) instead of a walkin
 | Switch | Settings → "🩺 Any sport (general health)", **on by default**; applies only with no dated goal | `settings.anySport` |
 | Long session | 🌿 Long cardio: a time goal, the long walk's km at your walking pace, any sport. No boss, no recovery-day swap | `keyAs: 'long'` in `generateGoal` |
 | Second session | ⚡ Intensity: minutes in Zone 3+ (Zone 2+ on light weeks), 40% of the brisk walk's time, capped at a step over your usual Zone 3 time, so it builds slowly. With heart-health intervals on: the intervals, as before | `keyAs: 'intensity'`, `INTENSITY_SHARE` |
-| Challenge | The monthly 🏆 challenge stays a walk (a planned big outing with its calendar block) | `longNotes(...).challenge` check in `refresh` |
+| Challenge | The monthly 🏆 challenge is any sport too (asked by the owner the same day): a time goal, the challenge walk's time at your pace, in one outing or a few, still 30 XP. "📅 Block it" blocks that time. The next challenge's growth turns that time back into walking km | `keyAs: 'challenge'`; `prevChallengeKm` for time goals |
 | Regular days | Unchanged: they already rotate time, heart rate and distance (walk or ride) | `kindForDay` |
 | Week's km | Still the yardstick behind the plan; a key session done in any sport counts its full km for the rest of the week | `creditDay` in `refresh` |
 | Rules version | `PLAN_VERSION` 18 | Today's goal is remade unless done |

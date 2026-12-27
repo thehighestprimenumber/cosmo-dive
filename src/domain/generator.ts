@@ -92,7 +92,7 @@ export type GeneratorInput = {
    * General-health mode: this day is a key session as any sport. 'long': its time
    * at your walking pace, any sport. 'intensity': minutes in Zone 3+ (gradual).
    */
-  keyAs?: 'long' | 'intensity';
+  keyAs?: 'long' | 'challenge' | 'intensity';
 };
 
 /** Heart-rate goals: at most this much above your usual time in the zone… */
@@ -288,7 +288,9 @@ function fromWeeklyPlan(p: {
   const swapName = p.swapFor === 'brisk_walk' ? 'brisk walk' : 'long walk';
   const notes = [
     ...(p.chosen ? ['You picked this goal type for today.'] : []),
-    ...(p.keyAs === 'long'
+    ...(p.keyAs === 'challenge'
+      ? [`🏆 Monthly challenge, any sport: the time a ${formatKm(dayKm * 1000)} walk takes you, in one outing or a few (walk, ride, dance, kayak…). Worth 30 XP.`]
+      : p.keyAs === 'long'
       ? [`🌿 Long cardio, this week’s long session: any sport (walk, ride, dance, kayak…), the time a ${formatKm(dayKm * 1000)} walk takes you.`]
       : p.keyAs === 'intensity'
         ? ['⚡ Intensity, this week’s second key session: minutes with your heart rate up, any sport (brisk or uphill walk, a ride with some push, dancing). Builds slowly from your usual.']

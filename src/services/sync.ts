@@ -460,7 +460,13 @@ export async function refresh(
   const prevChallengeKm = (monday: DateKey): number | null => {
     const d = [...goals.keys()].filter((x) => x < monday && goals.get(x)?.meta?.challenge).sort().pop();
     if (!d) return null;
-    const v = progressFor(goals.get(d), d)?.value ?? 0;
+    const g = goals.get(d);
+    const v = progressFor(g, d)?.value ?? 0;
+    // An any-sport challenge is a time goal: its time as walking km at your pace.
+    if (g?.goal?.kind === 'duration') {
+      const km = v / (walkingPace(activities) ?? DEFAULT_PACE_S_PER_M) / 1000;
+      return km >= 1 ? km : null;
+    }
     return v >= 1000 ? v / 1000 : null;
   };
   const splitOf = (p: WeekPlan) => {
@@ -600,9 +606,9 @@ export async function refresh(
           key &&
           !settings.event &&
           settings.anySport &&
-          (key.kind === 'long_walk' || key.kind === 'brisk_walk') &&
-          !longNotes(dayPlan, key.kind).challenge
+          (key.kind === 'long_walk' || key.kind === 'brisk_walk')
         ) {
+          const isChallenge = longNotes(dayPlan, key.kind).challenge;
           // General health: the key sessions as any sport. Long cardio (time), and intensity (Zone 3+ minutes).
           const g = generateGoal({
             date,
@@ -615,9 +621,12 @@ export async function refresh(
             dayKm: keyKm(key, split),
             planNotes: volume.notes,
             light: !!volume.light,
-            keyAs: key.kind === 'long_walk' ? 'long' : 'intensity',
+            keyAs: isChallenge ? 'challenge' : key.kind === 'long_walk' ? 'long' : 'intensity',
           });
-          daily = { ...g, meta: { ...(g.meta ?? { base: 0, notes: [] }), key: key.kind } };
+          daily = {
+            ...g,
+            meta: { ...(g.meta ?? { base: 0, notes: [] }), key: key.kind, ...(isChallenge ? { challenge: true } : {}) },
+          };
         } else if (key) {
           daily = generateKeySession({
             date,

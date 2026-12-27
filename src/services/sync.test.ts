@@ -288,6 +288,17 @@ describe('refresh', () => {
       expect(fri.todayNotes.join(' ')).toContain('Intensity');
     });
 
+    it('general health, any sport: the monthly challenge is a time goal too, still the challenge', async () => {
+      const { saveWeekPlan } = await import('../data/db');
+      const db = fakeDb();
+      await migrate(db);
+      await saveWeekPlan(db, plan(addDays(MON, 2), addDays(MON, 4))); // the month's challenge week
+      const wed = await refresh(db, sourceOf([]), { ...s, anySport: true }, { now: at(addDays(MON, 2), 9) });
+      expect(wed.todayGoal?.kind).toBe('duration');
+      expect(wed.todayChallenge).toBe(true);
+      expect(wed.todayNotes.join(' ')).toContain('Monthly challenge, any sport');
+    });
+
     it('general health: switching the long walk to a ride replaces it, sized as the long walk', async () => {
       const { saveWeekPlan } = await import('../data/db');
       const db = fakeDb();

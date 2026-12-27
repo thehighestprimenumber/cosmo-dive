@@ -108,7 +108,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
             With no dated goal, the week’s key sessions aren’t walks: 🌿 long cardio (the time your long walk would take,
             in any sport: walk, ride, dance, kayak) and ⚡ intensity (minutes in Zone 3+, building slowly from your usual;
             intervals instead when those are on). Regular days keep mixing time, heart rate and distance (walk or ride).
-            The monthly 🏆 challenge stays a walk. Off: both are walks again.
+            The monthly 🏆 challenge too: its time, any sport. Off: walks again.
           </Text>
         </Card>
 
