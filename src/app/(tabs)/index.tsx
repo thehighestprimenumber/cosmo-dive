@@ -17,6 +17,7 @@ import { Button, Card, ProgressBar, styles } from '../../ui/components';
 import { RateCard, StrengthCard } from '../../ui/TodayExtras';
 import { BIG_DAY, bigDay, FOCUS_NAME } from '../../domain/strength';
 import { colors, STATUS_COLOR } from '../../ui/theme';
+import { progressLine } from '../../domain/units';
 
 export default function TodayScreen() {
   const { settings, snapshot, syncing, error, sourceStatus, refresh, connect, updateSettings, updateReady, applyUpdate } = useApp();
@@ -312,8 +313,22 @@ export default function TodayScreen() {
           </Card>
         )}
 
-        {/* This month */}
-        {game && (
+        {/* This month, in the focus's score unit (heart minutes) */}
+        {game && snapshot.progress.month.unit !== 'km' && (
+          <Card>
+            <Text style={styles.label}>
+              {new Date(game.month + '-15').toLocaleDateString([], { month: 'long' })}
+            </Text>
+            <Text style={styles.body}>{progressLine(snapshot.progress.month)}</Text>
+            <ProgressBar
+              fraction={snapshot.progress.month.target ? Math.min(1, snapshot.progress.month.done / snapshot.progress.month.target) : 0}
+              done={snapshot.progress.month.left === 0}
+            />
+            <Text style={styles.hint}>This week: {progressLine(snapshot.progress.week)}. The month adds up its weeks.</Text>
+          </Card>
+        )}
+        {/* This month (walking km) */}
+        {game && snapshot.progress.month.unit === 'km' && (
           <Card>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <Text style={styles.label}>
@@ -382,6 +397,7 @@ const KIND_CHOICES: { kind: RegularKind; label: string }[] = [
   { kind: 'distance', label: '📏 Distance' },
   { kind: 'duration', label: '⏱️ Time' },
   { kind: 'hr_zone', label: '❤️ Heart rate' },
+  { kind: 'heart_minutes', label: '🫀 Heart min' },
 ];
 
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];

@@ -3,6 +3,7 @@ import { watchRoutine } from '../domain/strength';
 import { COOLDOWN_S, WARMUP_S } from '../domain/intervals';
 import { weekSummary } from '../domain/summary';
 import { zoneRange } from '../domain/zones';
+import { unitOf } from '../domain/units';
 import type { DateKey, DayStatus, Settings } from '../domain/types';
 import type { Snapshot } from '../services/sync';
 
@@ -75,7 +76,10 @@ export function widgetStateFrom(snap: Snapshot, settings: Settings): WidgetState
     fraction: p ? Math.max(0, Math.min(1, p.fraction)) : 0,
     done: !!p?.done,
     climb: p?.ascent ? `⛰️ ${Math.round(p.ascent.value)} of ${p.ascent.target} m` : null,
-    weekLine: `${formatKm(doneKm * 1000)} of ${formatKm((snap.week.targetKm ?? volume.km) * 1000)} this week · ${formatKm(leftKm * 1000)} left`,
+    weekLine:
+      snap.progress && snap.progress.week.unit !== 'km'
+        ? `${unitOf(snap.progress.week.unit).format(snap.progress.week.done)} of ${snap.progress.week.target} this week · ${Math.round(snap.progress.week.left)} left`
+        : `${formatKm(doneKm * 1000)} of ${formatKm((snap.week.targetKm ?? volume.km) * 1000)} this week · ${formatKm(leftKm * 1000)} left`,
     dots: summary.days.map((d) => d.status),
     strength: { done: snap.strength.today, doneThisWeek: snap.strength.thisWeek.length, routine: watchRoutine() },
     pace: goal && goal.kind === 'brisk_walk' && !p?.done ? { targetSPerKm: goal.paceSPerKm, meters: goal.meters } : null,

@@ -1,3 +1,4 @@
+import type { ScoreProgress } from './units';
 import { checkAction, type CoachAction, type ProposalStatus } from './coach';
 import { addDays, daysBetween, mondayOf } from './dates';
 import { CHALLENGE_MOVE_WEEKS } from './volume';
@@ -66,7 +67,12 @@ const dayMonth = (d: DateKey) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}
 const weekdayOf = (d: DateKey) =>
   ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T12:00:00').getDay()];
 
-const KIND_LABEL: Record<RegularKind, string> = { distance: 'Distance', duration: 'Time', hr_zone: 'Heart rate' };
+const KIND_LABEL: Record<RegularKind, string> = {
+  distance: 'Distance',
+  duration: 'Time',
+  hr_zone: 'Heart rate',
+  heart_minutes: 'Heart minutes',
+};
 const SESSION_NAME: Record<SessionKind, string> = {
   long_walk: 'Long walk',
   back_to_back: 'Long walk, day 2',
@@ -98,6 +104,9 @@ export type ChatContextInput = {
   strengthThisWeek?: number;
   /** WHO heart minutes this week. */
   heart?: { moderate: number; vigorous: number; total: number; target: number };
+  /** The plan's focus and its score (week and month) in the focus's unit. */
+  focus?: string;
+  score?: { week: ScoreProgress; month: ScoreProgress };
   /** Today's strength part of the goal, if any. */
   strengthToday?: { focus: string; minutes: number; done: boolean; partOfTheGoal: boolean } | null;
   /** Work days from your calendar (this week and next). */
@@ -187,6 +196,8 @@ export function buildChatContext(i: ChatContextInput) {
     aimKmPerDay: settings.dailyTargetKm,
     event: ev ? { ...(ev as GoalEvent), weeksAway: Math.max(0, Math.floor(daysBetween(today, ev.date) / 7)) } : null,
     focus: ev ? 'dated goal (event)' : 'general health: heart and fitness, no trip',
+    planFocus: i.focus ?? null,
+    score: i.score ?? null,
     heartIntervals: settings.heartIntervals,
     anySport: !ev && settings.anySport,
     heartMinutesThisWeek: i.heart ?? null,
@@ -257,7 +268,7 @@ export function checkChatAction(a: ChatAction, c: ChatCheckContext): ChatChecked
     case 'today_kind': {
       if (a.date !== c.today) return { ok: false, why: 'only today' };
       if (c.todayDone) return { ok: false, why: 'today is already done' };
-      if (a.kind != null && !['distance', 'duration', 'hr_zone'].includes(a.kind)) return { ok: false, why: 'unknown goal type' };
+      if (a.kind != null && !['distance', 'duration', 'hr_zone', 'heart_minutes'].includes(a.kind)) return { ok: false, why: 'unknown goal type' };
       const isKey = c.todayGoal?.kind === 'long_walk' || c.todayGoal?.kind === 'brisk_walk' || c.todayGoal?.kind === 'intervals';
       if (a.kind == null && isKey) return { ok: false, why: 'pick a goal type to replace a key session' };
       const factor = a.factor != null && Number.isFinite(a.factor) ? Math.min(1, Math.max(MIN_TODAY_FACTOR, a.factor)) : null;
@@ -340,7 +351,7 @@ export const CHAT_SCHEMA = {
             anyOf: [{ type: 'number' }, { type: 'null' }],
             description: 'scale_week: e.g. 0.85 for 15% fewer km. today_kind: optional, today’s share × factor (0.3–1), e.g. 0.4 for a short easy day.',
           },
-          kind: { anyOf: [{ type: 'string', enum: ['distance', 'duration', 'hr_zone'] }, { type: 'null' }] },
+          kind: { anyOf: [{ type: 'string', enum: ['distance', 'duration', 'hr_zone', 'heart_minutes'] }, { type: 'null' }] },
           reason: { type: 'string', description: 'Why, in one sentence.' },
         },
         required: ['type', 'week', 'session_id', 'to', 'factor', 'kind', 'reason'],

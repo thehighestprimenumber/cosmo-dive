@@ -1,3 +1,4 @@
+import { activityHeart } from './cardio';
 import { intervalsTarget, secondsAtOrAbove } from './intervals';
 import { toDateKey } from './dates';
 import type { Activity, DateKey, GoalSpec, Progress, Settings } from './types';
@@ -18,6 +19,8 @@ export function goalTarget(goal: GoalSpec): number {
     case 'duration':
     case 'hr_zone':
       return goal.seconds;
+    case 'heart_minutes':
+      return goal.minutes;
     case 'intervals':
       return intervalsTarget(goal);
   }
@@ -36,6 +39,8 @@ export function measure(
       return activities.reduce((s, a) => s + a.durationS, 0);
     case 'hr_zone':
       return activities.reduce((s, a) => s + secondsAtOrAbove(a.hr, goal.zone, settings.maxHr), 0);
+    case 'heart_minutes':
+      return activities.reduce((s, a) => s + activityHeart(a, settings.maxHr).total, 0);
     case 'long_walk':
       // One outing, not several added up (with a climb target, that same outing's climb).
       return bestLongWalk(goal, activities).value;

@@ -59,6 +59,8 @@ export type GoalSpec =
   | { kind: 'distance'; meters: number; suggestedSport: DistanceSport }
   | { kind: 'duration'; seconds: number }
   | { kind: 'hr_zone'; zone: HrZone; seconds: number }
+  /** Heart minutes (WHO): Zone 2–3 minutes count 1, Zone 4–5 count 2, any workout. */
+  | { kind: 'heart_minutes'; minutes: number }
   /** Key session: one walk (or hike/run) of at least this distance, and this much climb if set. */
   | { kind: 'long_walk'; meters: number; ascentM?: number }
   /** Key session: walking distance at this pace or faster (seconds per km). */
@@ -68,7 +70,7 @@ export type GoalSpec =
 
 export type GoalKind = GoalSpec['kind'];
 /** The everyday goal types (any sport for time and heart rate). */
-export type RegularKind = 'distance' | 'duration' | 'hr_zone';
+export type RegularKind = 'distance' | 'duration' | 'hr_zone' | 'heart_minutes';
 /** The weekly plan's key sessions. */
 export type KeySessionKind = 'long_walk' | 'brisk_walk';
 export type RegularGoalSpec = Extract<GoalSpec, { kind: RegularKind }>;

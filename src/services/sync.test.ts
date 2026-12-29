@@ -288,6 +288,29 @@ describe('refresh', () => {
       expect(fri.todayNotes.join(' ')).toContain('Intensity');
     });
 
+    it('cardio focus: the plan keeps score in heart minutes, day, week and month', async () => {
+      const { saveWeekPlan } = await import('../data/db');
+      const db = fakeDb();
+      await migrate(db);
+      const W = '2026-12-07';
+      await saveWeekPlan(db, { ...plan(addDays(W, 2), addDays(W, 4)), week: W });
+      const h = { ...s, anySport: true };
+      const mon = await refresh(db, sourceOf([]), h, { now: at(W, 9) });
+      expect(mon.focus).toBe('cardio');
+      expect(mon.progress.week.unit).toBe('heart_min');
+      expect(mon.week.cardio?.target).toBe(mon.progress.week.target);
+      expect(mon.progress.month.unit).toBe('heart_min');
+      expect(mon.progress.month.target).toBeGreaterThan(mon.progress.week.target * 3);
+      expect(mon.todayNotes.join(' ')).toContain('Every goal type is worth the same today');
+      // Picking another type keeps the same heart minutes.
+      const t = await refresh(db, sourceOf([]), h, { now: at(W, 10), regenerateToday: true, todayKind: 'heart_minutes' });
+      expect(t.todayGoal?.kind).toBe('heart_minutes');
+      // Walking focus when "any sport" is off.
+      const walk = await refresh(db, sourceOf([]), s, { now: at(W, 11) });
+      expect(walk.focus).toBe('walking');
+      expect(walk.progress.week.unit).toBe('km');
+    });
+
     it('general health, any sport: the monthly challenge is a time goal too, still the challenge', async () => {
       const { saveWeekPlan } = await import('../data/db');
       const db = fakeDb();

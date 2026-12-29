@@ -2,6 +2,20 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-29: cardio rules engine, one strategy per focus, one score unit per strategy
+
+The owner asked to rewrite the rules engine around cardiovascular health, with daily, weekly and monthly goals that add up, using the strategy pattern, and with each strategy keeping score in its own unit ("km for walking / trekking, heart points for cardio"; only cardio for now, but leave room for more).
+
+- **Strategy pattern** (`src/services/focus/`): `FocusStrategy { id, unit, planWeek, needsRecompute, dayGoal, previewKey, week }`. `walking` wraps the existing km engine unchanged; `cardio` is new. sync.ts picks one with `focusIdFor(settings)`: cardio when there's no dated event and "Any sport" is on, walking otherwise. Weeks planned before the cardio engine (no `plan.cardio`) fall back to walking until recomputed. Intervals, strength, the streak, swaps and moves stay shared.
+- **Score units** (`src/domain/units.ts`): `UNITS` maps a unit id (`km`, `heart_min`) to emoji, names, an explanation and a formatter. Snapshot `progress.week` / `progress.month` are `{unit, target, done, left}`; the Week tab, Today's month card, the widget and the coach render them without knowing the focus. A new focus with a new unit adds one entry and one strategy.
+- **Cardio currency: heart minutes** (WHO): Zone 2–3 minute = 1, Zone 4–5 = 2 (zones as % of max HR, Zone 2+ counts as decided earlier). A workout without heart rate counts half its duration (most of a moderate workout is in Zone 2+); yoga, stretching and the like count 0. Synthetic all-day distance counts 0 (not a workout).
+- **Week**: starts at the median of your last 4 weeks with data (90 without), grows at most 10% when last week reached 85% of its target, holds above 60%, eases off 10% below. Destination 150 (WHO), then holds. Light week ×0.75 (period week if the cycle is known, else every 4th week). A 9–10 "how did it feel" holds the week. The coach's weekly factor applies.
+- **Split**: long session 30% of the week, intensity 20%, regular days share the rest (days minus rest days minus key days). The monthly challenge is 25% over your usual longest session (and +10% over the last challenge at most), on top of the week, not taken from other days.
+- **Day**: regular days are a share of what's left (target − done − key sessions left) over the days left minus rest days left, bounded 0.5–1.5× the planned share. Work day ×0.5, coach lighter-today factor, readiness factor, boss day ×1.25 (not on light weeks). The type rotates heart minutes → time → Zone 2+ → distance (no hr_zone without heart-rate data) unless you pick one; all are sized to the same heart minutes using your own HM-per-minute ratio (median of the last 28 days, default 0.8) and walking pace. Recovery day after ≥ max(60, 1.75× a regular day).
+- **Key sessions**: long = time (sized from its heart minutes); intensity = Zone 3+ minutes (Zone 2 on light weeks), at most 25% over your usual, or the intervals when they're on. A swap gives that session's heart minutes in the type you picked.
+- **Month** = sum of the days' weekly targets (each day 1/7 of its week's target; future weeks at this week's). `month_champion` uses heart minutes in the cardio focus.
+- PLAN_VERSION 19 (today's goal is recomputed unless done; past goals stay).
+
 ## 2026-12-27: general health, any sport: key sessions aren't walks
 
 The owner wants varied goals (time, intensity, bike or walk) instead of a walking plan.

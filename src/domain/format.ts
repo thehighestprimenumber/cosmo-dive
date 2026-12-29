@@ -29,6 +29,8 @@ export function goalTitle(goal: GoalSpec, settings: Pick<Settings, 'rideFactor'>
       return `Move for ${formatMinutes(goal.seconds)}`;
     case 'hr_zone':
       return `${formatMinutes(goal.seconds)} in Zone ${goal.zone}+`;
+    case 'heart_minutes':
+      return `${goal.minutes} heart minutes`;
     case 'long_walk':
       return goal.ascentM
         ? `Long walk: ${formatKm(goal.meters)} with ${goal.ascentM} m of climb`
@@ -71,6 +73,11 @@ export function goalSubtitle(goal: GoalSpec, settings: Pick<Settings, 'maxHr'>):
       const [lo] = zoneRange(goal.zone, settings.maxHr);
       return `Heart rate at ${lo}+ bpm (Zone ${goal.zone} or higher) during any exercise.`;
     }
+    case 'heart_minutes': {
+      const [z2] = zoneRange(2, settings.maxHr);
+      const [z4] = zoneRange(4, settings.maxHr);
+      return `Any workout: each minute at ${z2}+ bpm counts 1, at ${z4}+ bpm counts 2 (WHO). A workout without heart rate counts half its time.`;
+    }
     case 'long_walk':
       return 'This week’s key session: one walk, hike or run, not several added up.';
     case 'brisk_walk':
@@ -86,10 +93,12 @@ export function goalSubtitle(goal: GoalSpec, settings: Pick<Settings, 'maxHr'>):
 export function formatValue(goal: GoalSpec, value: number): string {
   return goal.kind === 'distance' || goal.kind === 'long_walk' || goal.kind === 'brisk_walk'
     ? formatKm(value)
-    : formatMinutes(value);
+    : goal.kind === 'heart_minutes'
+      ? `${Math.round(value)} heart min`
+      : formatMinutes(value);
 }
 
 export function goalEmoji(goal: GoalSpec | null): string {
   if (!goal) return '😴';
-  return { distance: '📏', duration: '⏱️', hr_zone: '❤️', long_walk: '🥾', brisk_walk: '⚡', intervals: '💓' }[goal.kind];
+  return { distance: '📏', duration: '⏱️', hr_zone: '❤️', heart_minutes: '🫀', long_walk: '🥾', brisk_walk: '⚡', intervals: '💓' }[goal.kind];
 }

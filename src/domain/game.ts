@@ -130,7 +130,7 @@ export const ACHIEVEMENTS: { id: AchievementId; emoji: string; title: string; de
   { id: 'perfect_week', emoji: '💯', title: 'Perfect week', description: 'Hit your goal every training day of a week.' },
   { id: 'all_rounder', emoji: '🎯', title: 'All-rounder', description: 'Complete a distance, a time and a heart-rate goal in one week.' },
   { id: 'comeback', emoji: '💪', title: 'Comeback', description: 'Hit your goal the day after a missed day.' },
-  { id: 'month_champion', emoji: '🏅', title: 'Monthly champion', description: 'Complete a monthly km challenge.' },
+  { id: 'month_champion', emoji: '🏅', title: 'Monthly champion', description: 'Reach a month’s target (km, or heart minutes in the general-health focus).' },
   { id: 'century', emoji: '💯', title: 'Century', description: 'Cover 100 km (walking equivalent) in a month.' },
   { id: 'level_5', emoji: '⭐', title: 'Level 5', description: 'Reach level 5.' },
   { id: 'aim_reached', emoji: '🎯', title: 'On target', description: 'Average your daily km aim over two weeks.' },
@@ -146,6 +146,8 @@ export type GameInput = {
   monthTarget: number;
   /** Your 14-day average has reached your aim. */
   aimReached?: boolean;
+  /** General-health focus: the month's heart minutes vs. its target (the champion goes by these). */
+  monthHeart?: { done: number; target: number };
 };
 
 /** Which achievements your data currently satisfies. Unlocks are stored, so they never disappear. */
@@ -166,7 +168,8 @@ export function earnedAchievements(g: GameInput): AchievementId[] {
   if ([...weeks.values()].some((w) => new Set(w.map((d) => d.goal?.kind)).size >= 3)) out.push('all_rounder');
 
   if (done.some((d) => g.statuses.get(addDays(d.date, -1)) === 'missed')) out.push('comeback');
-  if (g.monthKm >= g.monthTarget) out.push('month_champion');
+  if (g.monthHeart ? g.monthHeart.target > 0 && g.monthHeart.done >= g.monthHeart.target : g.monthKm >= g.monthTarget)
+    out.push('month_champion');
   if (g.monthKm >= 100) out.push('century');
   if (g.level >= 5) out.push('level_5');
   if (g.aimReached) out.push('aim_reached');

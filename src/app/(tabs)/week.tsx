@@ -13,6 +13,7 @@ import { useApp } from '../../state/AppState';
 import { Button, Card, Field, Label, ProgressBar, styles } from '../../ui/components';
 import { CoachCard } from '../../ui/CoachCard';
 import { weatherEmoji } from '../../domain/weather';
+import { progressLine, unitOf } from '../../domain/units';
 import { colors, STATUS_COLOR } from '../../ui/theme';
 
 const SESSION_LABEL: Record<SessionKind, string> = {
@@ -42,7 +43,7 @@ export default function WeekScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={[styles.h1, { marginBottom: 12 }]}>This week</Text>
 
-        <VolumeCard />
+        {snapshot.focus === 'cardio' && snapshot.week.cardio ? <ScoreCard /> : <VolumeCard />}
         <WeatherCard />
         <WeekList plan={snapshot.plan} />
         <UpcomingChallenges />
@@ -67,6 +68,50 @@ export default function WeekScreen() {
         <CycleCard />
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/**
+ * The week and the month in the focus's own score unit (heart minutes for the
+ * general-health focus): one currency for days, week and month.
+ */
+function ScoreCard() {
+  const { snapshot } = useApp();
+  if (!snapshot) return null;
+  const { week, month } = snapshot.progress;
+  const unit = unitOf(week.unit);
+  const cardio = snapshot.week.cardio;
+  const badge = cardio?.light === 'period' ? '🌸 Light week (period)' : cardio?.light === 'every4' ? '🌙 Light week' : null;
+  const monthName = new Date(snapshot.today + 'T12:00:00').toLocaleDateString([], { month: 'long' });
+  return (
+    <Card>
+      <Label>{unit.emoji} Your heart plan</Label>
+      <Text style={styles.h2}>
+        {unit.format(week.target)} this week
+      </Text>
+      {badge && <Text style={styles.body}>{badge}</Text>}
+      <ProgressBar fraction={week.target ? Math.min(1, week.done / week.target) : 0} done={week.left === 0} />
+      <Text style={styles.body}>{progressLine(week)}</Text>
+      {snapshot.week.heart.vigorous > 0 && (
+        <Text style={styles.muted}>
+          {snapshot.week.heart.moderate} min moderate + {snapshot.week.heart.vigorous} min vigorous (counted twice)
+        </Text>
+      )}
+      <Text style={[styles.body, { marginTop: 8 }]}>
+        {monthName}: {progressLine(month)}
+      </Text>
+      <ProgressBar fraction={month.target ? Math.min(1, month.done / month.target) : 0} done={month.left === 0} />
+      <Text style={[styles.hint, { marginTop: 4 }]}>
+        {unit.explain} The week grows at most 10% toward the WHO’s {cardio?.destination ?? 150} a week; every day’s goal
+        is a share of what’s left, in a different type each day (heart minutes, time, Zone 2+, distance walking or
+        riding), all worth the same. The month adds up its weeks.
+      </Text>
+      {cardio?.notes.map((n) => (
+        <Text key={n} style={[styles.muted, { marginTop: 4 }]}>
+          · {n}
+        </Text>
+      ))}
+    </Card>
   );
 }
 
@@ -135,13 +180,6 @@ function VolumeCard() {
           Health shares elevation with Health Connect.
         </Text>
       ) : null}
-      {!settings.event && settings.anySport && (
-        <Text style={[styles.hint, { marginTop: 4 }]}>
-          🩺 Health focus: any sport counts. The week’s two key sessions are 🌿 long cardio (time, any sport) and ⚡
-          intensity (minutes with your heart rate up). Heart minutes are the main goal; km are just the yardstick for how
-          much you move (rides count at 1/{settings.rideFactor}).
-        </Text>
-      )}
       <Text style={[styles.hint, { marginTop: 4 }]}>
         Heading to {volume.destinationKm} km a week, at most +10% a week. Days adapt to what you’ve done: do more
         today and the rest of the week gets lighter.

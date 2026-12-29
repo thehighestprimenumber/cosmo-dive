@@ -1,3 +1,4 @@
+import type { CardioWeek } from './cardio';
 import { addDays, daysBetween, mondayOf, toDateKey } from './dates';
 import { walkEquivalentMeters } from './progress';
 import type { Activity, DateKey, KeySessionKind, Settings } from './types';
@@ -34,6 +35,8 @@ export type WeekPlan = {
   volume?: WeekVolume;
   /** Changes you accepted from the AI coach's Sunday review (kept when the week's km is recomputed). */
   coach?: { factor: number };
+  /** General-health focus: the week's heart-minute target and why. */
+  cardio?: CardioWeek;
 };
 
 /** The goal type a session is measured as. */

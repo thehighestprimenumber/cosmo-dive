@@ -1,5 +1,5 @@
 import { suggestedMaxHr, sustainedPeak } from '../domain/zones';
-import { heartMinutes, intervalsGoal, LEVELS, nextLevel, SESSIONS_PER_LEVEL, WHO_WEEKLY_MIN } from '../domain/intervals';
+import { heartMinutes, WHO_WEEKLY_MIN } from '../domain/intervals';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
   deleteGoal,
@@ -47,10 +47,10 @@ import { weatherSuggestions, type DayForecast, type WeatherSuggestion } from '..
 import { hardestIn, sessionToRate } from '../domain/effort';
 import { type StrengthTarget, bigDay, FOCUS_NAME, STRENGTH_XP, strengthDaysIn, strengthDone, strengthDoneDays, strengthFor } from '../domain/strength';
 import { upcomingChallenges, type UpcomingChallenge } from '../domain/challenge';
-import { CHALLENGE_MOVE_WEEKS, cappedLongKm, challengeWeekOf, isChallengeWeek, planVolume, upcomingChallenge, rebalancedDayKm, recentWeeksKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from '../domain/volume';
+import { CHALLENGE_MOVE_WEEKS, cappedLongKm, challengeWeekOf, isChallengeWeek, planVolume, upcomingChallenge, recentWeeksKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from '../domain/volume';
 import { generateKeySession } from '../domain/sessions';
 import { withCoachFactor } from '../domain/coach';
-import { coachRestNotes, recoveryAfter } from '../domain/recovery';
+import { recoveryAfter } from '../domain/recovery';
 import { aimSuggestion, dailyAverageKm, walkingPace } from '../domain/aim';
 import {
   aimMonthTarget,
@@ -62,7 +62,7 @@ import {
   totalXp,
   type AchievementId,
 } from '../domain/game';
-import { addDays, dateRange, daysBetween, endOfDay, mondayOf, startOfDay, toDateKey } from '../domain/dates';
+import { addDays, dateRange, endOfDay, mondayOf, startOfDay, toDateKey } from '../domain/dates';
 import { baselineFor, generateGoal, LOOKBACK_DAYS, PLAN_VERSION } from '../domain/generator';
 import { activitiesOn, progressOf, withMovementKm } from '../domain/progress';
 import { usualStartTime, type TimeOfDay } from '../domain/habits';
@@ -70,14 +70,16 @@ import { readinessFor, type Night, type ReadinessLevel } from '../domain/readine
 import { computeStreak, type StreakState } from '../domain/streak';
 import type { Activity, DailyGoal, DateKey, DayResult, DayStatus, GoalMeta, GoalSpec, Progress, RegularKind, Settings } from '../domain/types';
 import type { ActivitySource } from '../sources/ActivitySource';
+import { heartBetween, monthHeartTarget, type CardioWeek } from '../domain/cardio';
+import { cardioFocus } from './focus/cardio';
+import { walkingFocus, WORK_DAY } from './focus/walking';
+import { focusIdFor, type FocusId, type FocusStrategy } from './focus/types';
+import type { ScoreProgress } from '../domain/units';
 
 /** Days that are always re-checked against Health Connect (late syncs, edits, deletions). */
 export const RECHECK_DAYS = 35;
 /** Never back-fill more than this many days of goals after a long break. */
 const BACKFILL_MAX_DAYS = 90;
-/** A regular goal on a work day is 70% of the day's share. */
-/** A work day (from your calendar) asks for half a regular day; the other half isn't made up elsewhere. */
-const WORK_DAY = 0.5;
 
 export type DayView = {
   date: DateKey;
@@ -155,6 +157,8 @@ export type Snapshot = {
     targetKm: number;
     /** WHO heart minutes this week (Zone 2–3, plus Zone 4–5 counted twice), from workouts. */
     heart: { moderate: number; vigorous: number; total: number; target: number };
+    /** General-health focus: this week's heart-minute target and why. */
+    cardio: CardioWeek | null;
     leftKm: number;
     lastWeekKm: number;
     /** The 4 weeks before this one, oldest first. */
@@ -184,6 +188,10 @@ export type Snapshot = {
   forwarded: KeySession[];
   /** Estimated targets for upcoming key sessions (final targets are set on the day). */
   previews: Record<DateKey, GoalSpec | null>;
+  /** The plan's focus: walking toward a dated goal, or cardio for general health. */
+  focus: FocusId;
+  /** The week and the month in the focus's unit (km, or heart minutes): what the plan asks and what you did. */
+  progress: { week: ScoreProgress; month: ScoreProgress };
   /** Your aim (km/day on average) and your actual average over the last 14 days. */
   aim: { km: number; averageKm: number; suggestion: number | null } | null;
   game: {
@@ -274,7 +282,7 @@ export async function refresh(
 
   // A goal type you picked for today survives today's goal being redone (new rules, sleep, coach).
   const pickedToday =
-    todays?.goal && ['distance', 'duration', 'hr_zone'].includes(todays.goal.kind) &&
+    todays?.goal && ['distance', 'duration', 'hr_zone', 'heart_minutes'].includes(todays.goal.kind) &&
     (todays.meta?.notes.includes('You picked this goal type for today.') || !!todays.meta?.switchedFrom)
       ? (todays.goal.kind as RegularKind)
       : undefined;
@@ -352,6 +360,34 @@ export async function refresh(
     : [];
   const cycle = cycleInfo(periodRecords, settings.periodStarts, settings.cycleDays);
 
+  // The plan's focus (strategy): walking toward a dated goal, or cardio for general health.
+  // Their helpers are defined further down; they're only called once those exist.
+  const focusDeps = {
+    settings,
+    activities,
+    today,
+    busy,
+    feelings,
+    coachRest: settings.coachRestDay?.date === today ? settings.coachRestDay : null,
+    doneOn: (d: DateKey) => doneOn(d),
+    isChallengeWeek: (p: WeekPlan) => isChallengeWeek(p.week, p.volume, cycle, settings.challengeMoves),
+    prevChallengeDay: (monday: DateKey) =>
+      [...goals.keys()].filter((x) => x < monday && goals.get(x)?.meta?.challenge).sort().pop() ?? null,
+  };
+  const walking = walkingFocus({
+    ...focusDeps,
+    splitOf: (p) => splitOf(p),
+    keyKm: (x, sp) => keyKm(x, sp),
+    weekTargetKm: (p) => weekTargetKm(p),
+    longNotes: (p, k) => longNotes(p, k),
+    keyClimb: (x, km) => keyClimb(x, km),
+  });
+  const focusId: FocusId = focusIdFor(settings);
+  const focus: FocusStrategy =
+    focusId === 'cardio' ? cardioFocus({ ...focusDeps, periodWeek: (m) => (cycle ? isPeriodWeek(m, cycle) : null) }) : walking;
+  /** The strategy for a day's plan (weeks planned before the cardio focus existed fall back to walking). */
+  const strategyFor = (p: WeekPlan | null | undefined): FocusStrategy => (focus.id === 'cardio' && !p?.cardio ? walking : focus);
+
   // The weekly-volume plan: how many km a week, from your recent weeks toward your goal.
   const startKm = () => {
     const typical = typicalWeekKm(activities, today, rf);
@@ -392,17 +428,27 @@ export async function refresh(
       backToBack: volume.backToBack,
       trekDays: trekDaysIn(monday).filter((d) => d >= firstDay),
     });
-    return { ...p, volume };
+    return { ...p, volume, ...focus.planWeek(monday, await loadWeekPlan(db, addDays(monday, -7)), provisional) };
   };
 
   if (plan) plan = normalizePlan(plan);
   if (!plan) {
     plan = await makePlan(thisMonday, maxKey(today, start), false);
     await saveWeekPlan(db, plan);
-  } else if (!plan.volume || plan.volume.provisional || plan.volume.v !== PLAN_VERSION || opts.regenerateToday) {
+  } else if (
+    !plan.volume ||
+    plan.volume.provisional ||
+    plan.volume.v !== PLAN_VERSION ||
+    opts.regenerateToday ||
+    focus.needsRecompute(plan)
+  ) {
     // Plans from before weekly volumes, plans made on Sunday for this week, or
-    // a changed aim / event: (re)compute this week's km, keeping the days you arranged.
-    plan = { ...plan, volume: await coached(thisMonday, false, plan.coach?.factor) };
+    // a changed aim / event / focus: (re)compute this week's targets, keeping the days you arranged.
+    plan = {
+      ...plan,
+      volume: await coached(thisMonday, false, plan.coach?.factor),
+      ...focus.planWeek(thisMonday, await loadWeekPlan(db, addDays(thisMonday, -7)), false, plan.coach?.factor),
+    };
     await saveWeekPlan(db, plan);
   }
   // Missed key sessions slide to the next free day this week.
@@ -443,6 +489,9 @@ export async function refresh(
   if (nextPlan) nextPlan = normalizePlan(nextPlan);
   if (!nextPlan && nextWeekVisible(now)) {
     nextPlan = await makePlan(nextMonday, nextMonday, true);
+    await saveWeekPlan(db, nextPlan);
+  } else if (nextPlan && focus.needsRecompute(nextPlan) && !nextPlan.cardio?.provisional) {
+    nextPlan = { ...nextPlan, ...focus.planWeek(nextMonday, plan, true, nextPlan.coach?.factor) };
     await saveWeekPlan(db, nextPlan);
   }
 
@@ -581,125 +630,18 @@ export async function refresh(
       const dayPlan = date >= thisMonday ? plan : await loadWeekPlan(db, mondayOf(date));
       const key = sessionOn(dayPlan, date);
       const volume = dayPlan?.volume;
-      if (dayPlan && volume) {
-        const split = splitOf(dayPlan);
-        const monday = dayPlan.week;
-        if (key && key.kind === 'brisk_walk' && settings.heartIntervals && !volume.light) {
-          // Heart-health intervals instead of the brisk walk (not on light weeks: those stay easy).
-          const past = history.flatMap((h) => (h.goal?.kind === 'intervals' ? [{ date: h.date, level: h.goal.level, done: h.done }] : []));
-          const level = nextLevel(past, date);
-          const g = intervalsGoal(level);
-          const doneHere = past.filter((x) => x.level === level && x.done).length;
-          daily = {
-            date,
-            goal: g,
-            planVersion: PLAN_VERSION,
-            meta: {
-              base: level,
-              notes: [
-                `💓 Heart-health intervals, step ${level + 1} of ${LEVELS.length}: ${doneHere ? `${doneHere} of ${SESSIONS_PER_LEVEL} done at this step` : `${SESSIONS_PER_LEVEL} sessions at this step, then a small step up`}.`,
-                ...volume.notes,
-              ],
-            },
-          };
-        } else if (
-          key &&
-          !settings.event &&
-          settings.anySport &&
-          (key.kind === 'long_walk' || key.kind === 'brisk_walk')
-        ) {
-          const isChallenge = longNotes(dayPlan, key.kind).challenge;
-          // General health: the key sessions as any sport. Long cardio (time), and intensity (Zone 3+ minutes).
-          const g = generateGoal({
-            date,
-            settings,
-            activities,
-            history,
-            statuses,
-            readiness,
-            kind: key.kind === 'long_walk' ? 'duration' : 'hr_zone',
-            dayKm: keyKm(key, split),
-            planNotes: volume.notes,
-            light: !!volume.light,
-            keyAs: isChallenge ? 'challenge' : key.kind === 'long_walk' ? 'long' : 'intensity',
-          });
-          daily = {
-            ...g,
-            meta: { ...(g.meta ?? { base: 0, notes: [] }), key: key.kind, ...(isChallenge ? { challenge: true } : {}) },
-          };
-        } else if (key) {
-          daily = generateKeySession({
-            date,
-            kind: key.kind,
-            feelings,
-            settings,
-            activities,
-            history,
-            readiness,
-            targetKm: keyKm(key, split),
-            ascentM: keyClimb(key, keyKm(key, split)),
-            light: !!volume.light,
-            weekNotes: [...longNotes(dayPlan, key.kind).notes, ...volume.notes],
-            challenge: longNotes(dayPlan, key.kind).challenge,
-          });
-        } else {
-          // Mid-week rebalancing: what's left of the week over the days left.
-          // A key session swapped for a ride (and done) counts as its km, not the ride's walk-equivalent.
-          // General health: a key session done in any sport counts the same way.
-          const creditDay = (x: KeySession) => x.swapped ?? (!settings.event && settings.anySport && !x.dropped ? x.day : undefined);
-          const swapCredit = dayPlan.sessions
-            .map((x) => [x, creditDay(x)] as const)
-            .filter(([, d]) => !!d && d >= monday && d < date && doneOn(d))
-            .reduce((t, [x, d]) => t + Math.max(0, keyKm(x, split) - weekKm(activities, d!, rf, d!)), 0);
-          const doneKm = weekKm(activities, monday, rf, addDays(date, -1)) + swapCredit;
-          const keyAhead = dayPlan.sessions.filter((x) => !x.dropped && x.day >= date);
-          const swapped = dayPlan.sessions.find((x) => x.swapped === date);
-          const dayKm = rebalancedDayKm({
-            plannedDayKm: split.regularDayKm,
-            weekKm: weekTargetKm(dayPlan),
-            doneKm,
-            keyKmLeft: keyAhead.reduce((t, x) => t + keyKm(x, split), 0),
-            daysLeft: daysBetween(date, addDays(monday, 6)) + 1,
-            keyDaysLeft: keyAhead.length,
-            restLeft: streakSoFar.restLeftThisWeek,
-          });
-          const workDay = busy.includes(date);
-          const coachLight = date === today && settings.coachToday?.date === today ? settings.coachToday : null;
-          const shareKm =
-            Math.round((swapped ? keyKm(swapped, split) : dayKm * (workDay ? WORK_DAY : 1)) * (coachLight ? coachLight.factor : 1) * 10) / 10;
-          const planNotes = [
-            `This week: ${weekTargetKm(dayPlan)} km (${Math.round(doneKm * 10) / 10} done so far). ${swapped ? `Today: the key session’s ${shareKm} km.` : `Today’s share: ${shareKm} km.`}`,
-            ...(workDay ? ['Work day (from your calendar): half a regular day, not made up on other days.'] : []),
-            ...(coachLight
-              ? [
-                  coachLight.factor < 1
-                    ? `Lighter today (${Math.round(coachLight.factor * 100)}% of the share), agreed with the coach: ${coachLight.reason}`
-                    : `Easy day (zone 2), agreed with the coach: ${coachLight.reason}`,
-                ]
-              : []),
-            ...volume.notes,
-          ];
-          const yesterday = addDays(date, -1);
-          daily = generateGoal({
-            date,
-            settings,
-            activities,
-            history,
-            statuses,
-            readiness,
-            kind,
-            dayKm: shareKm,
-            planNotes,
-            recoveryNotes:
-              date === today && coachRest
-                ? coachRestNotes(coachRest.reason)
-                : recoveryAfter(weekKm(activities, yesterday, rf, yesterday), split.regularDayKm),
-            // A day the coach adjusted with you is an easy one (zone 2, no boss).
-            light: !!volume.light || !!coachLight,
-            aerobic: isAerobicPhase(date, settings.event),
-            swapFor: swapped?.kind,
-          });
-        }
+      if (dayPlan) {
+        // The focus's own rules (walking km, or cardio heart minutes).
+        daily = strategyFor(dayPlan).dayGoal({
+          date,
+          plan: dayPlan,
+          key,
+          kind,
+          history,
+          statuses,
+          readiness,
+          restLeft: streakSoFar.restLeftThisWeek,
+        });
       } else {
         daily = key
           ? generateKeySession({ date, kind: key.kind, settings, activities, history, readiness, targetKm: 5, feelings })
@@ -772,6 +714,23 @@ export async function refresh(
     ]),
   );
 
+  /** This month in the focus's unit: walking km vs. the monthly target, or heart minutes vs. the weeks' targets. */
+  const monthProgress = async (): Promise<ScoreProgress> => {
+    const m = monthOf(today);
+    if (focus.id !== 'cardio' || !plan.cardio) {
+      const done = Math.round(kmThisMonth * 10) / 10;
+      return { unit: 'km', target, done, left: Math.max(0, Math.round((target - done) * 10) / 10) };
+    }
+    const targets = new Map<DateKey, number>();
+    for (let w = mondayOf(`${m}-01`); w <= addDays(thisMonday, 7); w = addDays(w, 7)) {
+      const p = w === thisMonday ? plan : w === nextMonday ? nextPlan : await loadWeekPlan(db, w);
+      if (p?.cardio) targets.set(w, p.cardio.target);
+    }
+    const goalHeart = monthHeartTarget(m, (monday) => targets.get(monday) ?? plan.cardio!.target);
+    const done = Math.round(heartBetween(activities, `${m}-01`, today, settings.maxHr).total);
+    return { unit: 'heart_min', target: goalHeart, done, left: Math.max(0, goalHeart - done) };
+  };
+
   // Game: XP and level, this month's challenge, achievements (unlocks are stored).
   const xp = totalXp(history, streak.statuses, settings.restDaysPerWeek) + STRENGTH_XP * strengthTotal;
   const lvl = levelFor(xp);
@@ -786,6 +745,7 @@ export async function refresh(
     settingsPatch.monthTargets = { ...settings.monthTargets, [month]: target };
   }
   const avg14 = dailyAverageKm(activities, today, settings.rideFactor);
+  const monthNow = await monthProgress();
   const earned = earnedAchievements({
     aimReached: !!settings.dailyTargetKm && avg14 >= settings.dailyTargetKm,
     days: history,
@@ -795,6 +755,7 @@ export async function refresh(
     level: lvl.level,
     monthKm: kmThisMonth,
     monthTarget: target,
+    ...(monthNow.unit === 'heart_min' ? { monthHeart: monthNow } : {}),
   });
   const newlyUnlocked = earned.filter((id) => !settings.achievements[id]);
   if (newlyUnlocked.length) {
@@ -903,6 +864,7 @@ export async function refresh(
         doneKm: Math.round(doneKm * 10) / 10,
         targetKm: weekTargetKm(plan),
         heart: { ...heartMinutes(activities, thisMonday, settings.maxHr), target: WHO_WEEKLY_MIN },
+        cardio: plan.cardio ?? null,
         leftKm: Math.max(0, Math.round((weekTargetKm(plan) - doneKm) * 10) / 10),
         lastWeekKm: Math.round(weekKm(activities, addDays(thisMonday, -7), rf) * 10) / 10,
         recentWeeksKm: [4, 3, 2, 1].map((w) => Math.round(weekKm(activities, addDays(thisMonday, -7 * w), rf) * 10) / 10),
@@ -939,21 +901,16 @@ export async function refresh(
     previews: Object.fromEntries(
       [...plan.sessions, ...(nextPlan?.sessions ?? [])]
         .filter((x) => x.day > today && !x.dropped)
-        .map((x) => [
-          x.day,
-          generateKeySession({
-            date: x.day,
-            kind: x.kind,
-            feelings,
-            settings,
-            activities,
-            history,
-            targetKm: keyKm(x, splitOf(x.day >= nextMonday && nextPlan ? nextPlan : plan)),
-            ascentM: keyClimb(x, keyKm(x, splitOf(x.day >= nextMonday && nextPlan ? nextPlan : plan))),
-            challenge: longNotes(x.day >= nextMonday && nextPlan ? nextPlan : plan, x.kind).challenge,
-          }).goal,
-        ]),
+        .map((x) => {
+          const p = x.day >= nextMonday && nextPlan ? nextPlan : plan;
+          return [x.day, strategyFor(p).previewKey(x, p, history)];
+        }),
     ),
+    focus: focusId,
+    progress: {
+      week: strategyFor(plan).week(plan, today),
+      month: monthNow,
+    },
     aim: settings.dailyTargetKm
       ? {
           km: settings.dailyTargetKm,

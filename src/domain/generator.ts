@@ -25,7 +25,7 @@ import type {
  * that created them, so old history never gets silently reinterpreted, and
  * goals from older versions are never used as a starting point.
  */
-export const PLAN_VERSION = 18;
+export const PLAN_VERSION = 19;
 
 /** How far back "your typical day" looks. */
 export const LOOKBACK_DAYS = 90;
@@ -34,7 +34,7 @@ export const MIN_ACTIVE_DAY_S = 15 * 60;
 /** …or this much walking (all-day distance has no duration). */
 export const MIN_ACTIVE_DAY_M = 1500;
 /** Bin widths for finding the most common daily total. */
-const MODE_BIN = { distance: 500, duration: 5 * 60, hr_zone: 5 * 60 } as const;
+const MODE_BIN = { distance: 500, duration: 5 * 60, hr_zone: 5 * 60, heart_minutes: 5 } as const;
 
 const PROGRESS_UP = 1.07; // hitting this goal type lately (max once a week per type)
 const EASE_OFF = 0.85; // missed two training days in a row (beyond your rest days)
@@ -49,16 +49,18 @@ const DEFAULTS = {
   distance: 3000, // walk-equivalent metres
   duration: 30 * 60,
   hr_zone: 15 * 60,
+  heart_minutes: 20,
 } as const;
 
 const LIMITS = {
   distance: [1000, 40_000],
   duration: [10 * 60, 180 * 60],
   hr_zone: [5 * 60, 90 * 60],
+  heart_minutes: [5, 300],
 } as const;
 
 /** Distances round to 0.1 km; times to 1 minute. */
-const STEP = { distance: 100, duration: 60, hr_zone: 60 } as const;
+const STEP = { distance: 100, duration: 60, hr_zone: 60, heart_minutes: 1 } as const;
 
 export type GeneratorInput = {
   date: DateKey;
@@ -150,6 +152,8 @@ export function generateGoal({
     spec = { kind, zone, seconds: 0 };
   } else if (kind === 'distance') {
     spec = { kind, meters: 0, suggestedSport: favouriteSport(recent) };
+  } else if (kind === 'heart_minutes') {
+    spec = { kind, minutes: 0 };
   } else {
     spec = { kind, seconds: 0 };
   }
@@ -407,7 +411,13 @@ export function baselineFor(spec: RegularGoalSpec, recent: Activity[], settings:
   const totals = dailyTotals(spec, recent, settings);
   if (totals.length < 3) return null;
   const label =
-    spec.kind === 'distance' ? 'day (walking km)' : spec.kind === 'duration' ? 'active time' : `Zone ${spec.zone} time`;
+    spec.kind === 'distance'
+      ? 'day (walking km)'
+      : spec.kind === 'duration'
+        ? 'active time'
+        : spec.kind === 'heart_minutes'
+          ? 'heart minutes'
+          : `Zone ${spec.zone} time`;
   return { value: mostCommon(totals, MODE_BIN[spec.kind]), days: totals.length, label };
 }
 
@@ -443,11 +453,17 @@ export function sameType(a: GoalSpec, b: GoalSpec): boolean {
 }
 
 function targetOf(g: GoalSpec): number {
-  return 'meters' in g ? g.meters : 'seconds' in g ? g.seconds : 0;
+  return 'meters' in g ? g.meters : 'seconds' in g ? g.seconds : 'minutes' in g ? g.minutes : 0;
 }
 
 function withTarget(g: GoalSpec, target: number): GoalSpec {
-  return 'meters' in g ? { ...g, meters: target } : 'seconds' in g ? { ...g, seconds: target } : g;
+  return 'meters' in g
+    ? { ...g, meters: target }
+    : 'seconds' in g
+      ? { ...g, seconds: target }
+      : 'minutes' in g
+        ? { ...g, minutes: target }
+        : g;
 }
 
 function favouriteSport(recent: Activity[]): DistanceSport {
