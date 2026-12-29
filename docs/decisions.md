@@ -2,6 +2,16 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-29: pace guide says what's on, each section, and logs itself; watch Diagnostics
+
+The owner tried the pace guide and it never spoke. By design it only spoke when you fell behind the target (after 2 minutes), came back on pace, at each km and when the distance was done; with no GPS fix or no Spanish voice it stayed silent, so there was no telling why. They asked for a diagnostics tab, a build to test with, and to hear when each section of the plan starts and what today's goal is.
+
+- **Start**: the guide speaks right away (or buzzes once if voice is off): today's goal in Spanish (built on the phone, `src/domain/spoken.ts` → widget state `spoken`) and the plan: "first 2 minutes to warm up, then X min/km until Y km; I'll tell you each part". Then "GPS listo" at the first usable fix, or "todavía no tengo señal de GPS" after 90 s without one.
+- **Sections**: "Ahora a ritmo…" when the 2-minute warm-up ends (target pace and distance left), "Mitad del camino" at half the distance, and at the distance: done, stop the recording in Samsung Health, then cool down (walking slowly while it records would slow the walk's average and could stop it counting as brisk). The screen shows the current section. The intervals guide adds today's goal to its warm-up cue (its phases were already announced).
+- Pace-guide cues queue instead of cutting each other off.
+- **Log** (`PaceLog`, last 120 lines on the watch): start, voice status, GPS fixes, fuzzy readings and jumps skipped, every cue and whether it was spoken or vibrated, a summary at stop.
+- **Watch → 🔧 Diagnostics**: voice status (engine, Spanish or not), engines, media volume, permissions, GPS on, today's target, live counts while running, the build number; buttons to test the voice and the vibration and to run a simulated walk through the guide's rules (lists the cues it would give and speaks the first); the log.
+
 ## 2026-12-29: cardio rules engine, one strategy per focus, one score unit per strategy
 
 The owner asked to rewrite the rules engine around cardiovascular health, with daily, weekly and monthly goals that add up, using the strategy pattern, and with each strategy keeping score in its own unit ("km for walking / trekking, heart points for cardio"; only cardio for now, but leave room for more).

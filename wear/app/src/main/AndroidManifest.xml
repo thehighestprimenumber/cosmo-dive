@@ -59,6 +59,11 @@
             android:exported="false"
             android:label="Pace guide" />
 
+        <activity
+            android:name=".DiagnosticsActivity"
+            android:exported="false"
+            android:label="Diagnostics" />
+
         <service
             android:name=".PaceGuideService"
             android:exported="false"

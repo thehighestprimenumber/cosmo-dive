@@ -29,6 +29,8 @@ data class SparkState(
     val strengthDone: Boolean = false,
     val strengthThisWeek: Int = 0,
     val routine: List<Exercise> = emptyList(),
+    /** Today's goal in Spanish ("Hoy te toca…"), said when a guide starts. */
+    val spoken: String? = null,
 ) {
     /** Built for an earlier day: the phone hasn't synced today yet. */
     val isStale: Boolean get() = date != LocalDate.now().toString()
@@ -58,6 +60,7 @@ data class SparkState(
                     strengthDone = o.optJSONObject("strength")?.optBoolean("done") ?: false,
                     strengthThisWeek = o.optJSONObject("strength")?.optInt("doneThisWeek") ?: 0,
                     routine = Exercise.parseList(o.optJSONObject("strength")?.optJSONArray("routine")),
+                    spoken = o.optString("spoken").takeIf { it.isNotBlank() },
                 )
             } catch (e: Exception) {
                 null

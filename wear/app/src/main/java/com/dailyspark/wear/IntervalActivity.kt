@@ -212,7 +212,10 @@ class IntervalActivity : Activity(), SensorEventListener {
 
     private fun announce(p: Phase, s: Intervals) {
         when (p.kind) {
-            Kind.WARM -> say("Calentamiento: ${minutes(p.seconds)} caminando suave.", longArrayOf(0, 200))
+            Kind.WARM -> say(
+                "${StateStore.load(this)?.spoken?.let { "$it " } ?: ""}Calentamiento: ${minutes(p.seconds)} caminando suave.",
+                longArrayOf(0, 200),
+            )
             Kind.WORK -> say(
                 (if (p.rep == s.reps && s.reps > 1) "Último intervalo" else "Intervalo ${p.rep} de ${s.reps}") +
                     ": subí a zona ${s.zone}, ${minutes(p.seconds)}. Entre ${s.lowBpm} y ${s.highBpm} pulsaciones.",

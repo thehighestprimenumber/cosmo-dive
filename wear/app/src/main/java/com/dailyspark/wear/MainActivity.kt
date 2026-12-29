@@ -53,6 +53,10 @@ class MainActivity : Activity() {
                 setOnClickListener { startActivity(Intent(this@MainActivity, StrengthActivity::class.java)) }
             }
         }
+        WatchUi.pill(this, column, primary = false).apply {
+            text = "🔧 Diagnostics"
+            setOnClickListener { startActivity(Intent(this@MainActivity, DiagnosticsActivity::class.java)) }
+        }
         setContentView(scroll)
     }
 }

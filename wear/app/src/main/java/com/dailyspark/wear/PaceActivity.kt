@@ -46,7 +46,7 @@ class PaceActivity : Activity() {
             val on = Voice.enabled(this)
             voiceButton.text = if (on) "🔊 Voice: on" else "📳 Voice: off"
             help.text = (if (on) {
-                "It tells you (in Spanish) when to speed up, when you're back on pace, each km and when the distance is done. " +
+                "It says (in Spanish) when it starts and when the GPS is ready, then when to speed up, when you're back on pace, each km and when the distance is done. " +
                     "Watch speaker or your earbuds; music goes quieter while it talks. Without a Spanish voice on the watch it vibrates instead."
             } else {
                 "Two long buzzes: speed up. One short: back on pace. Three: distance done."
@@ -89,7 +89,12 @@ class PaceActivity : Activity() {
             return
         }
         val state = StateStore.load(this)
-        PaceGuideService.start(this, state?.paceTarget?.takeIf { state?.isStale == false }, state?.paceMeters?.takeIf { state?.isStale == false })
+        PaceGuideService.start(
+            this,
+            state?.paceTarget?.takeIf { state?.isStale == false },
+            state?.paceMeters?.takeIf { state?.isStale == false },
+            state?.spoken?.takeIf { state?.isStale == false },
+        )
         update()
     }
 
@@ -112,7 +117,7 @@ class PaceActivity : Activity() {
             val km = PaceGuideService.meters / 1000
             distanceView.text = goalMeters?.let { "%.2f of %.1f km".format(km, it / 1000.0) } ?: "%.2f km".format(km)
             val s = (SystemClock.elapsedRealtime() - PaceGuideService.startedAt) / 1000
-            timeView.text = "%d:%02d · last minute's pace".format(s / 60, s % 60)
+            timeView.text = "%d:%02d · %s".format(s / 60, s % 60, PaceGuideService.section)
             button.text = "■ Stop"
         } else {
             paceView.text = "--:--"

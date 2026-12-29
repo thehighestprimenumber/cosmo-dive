@@ -4,6 +4,7 @@ import { COOLDOWN_S, WARMUP_S } from '../domain/intervals';
 import { weekSummary } from '../domain/summary';
 import { zoneRange } from '../domain/zones';
 import { unitOf } from '../domain/units';
+import { spokenGoal } from '../domain/spoken';
 import type { DateKey, DayStatus, Settings } from '../domain/types';
 import type { Snapshot } from '../services/sync';
 
@@ -32,6 +33,8 @@ export type WidgetState = {
   updatedAt: number;
   /** Brisk walk today (not done yet): the target for the watch's pace guide. */
   pace: { targetSPerKm: number; meters: number } | null;
+  /** Today's goal in Spanish, for the watch's voice when a guide starts. */
+  spoken: string;
   /** Heart-health intervals today (not done yet): the session for the watch's zone guide, with the zone in bpm. */
   intervals: {
     step: number;
@@ -97,6 +100,7 @@ export function widgetStateFrom(snap: Snapshot, settings: Settings): WidgetState
             highBpm: zoneRange(goal.zone, settings.maxHr)[1],
           }
         : null,
+    spoken: spokenGoal(goal, settings, p),
     todayIndex: summary.days.findIndex((d) => d.date === snap.today),
     updatedAt: snap.syncedAt,
   };
