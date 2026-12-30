@@ -1,4 +1,5 @@
 import { sessionSeconds } from './intervals';
+import { FOCUS_NAME } from './strength';
 import type { GoalSpec, Settings } from './types';
 import { zoneRange } from './zones';
 
@@ -37,6 +38,8 @@ export function goalTitle(goal: GoalSpec, settings: Pick<Settings, 'rideFactor'>
         : `Long walk: ${formatKm(goal.meters)} in one go`;
     case 'brisk_walk':
       return `Brisk walk: ${formatKm(goal.meters)} at ${formatSpeed(goal.paceSPerKm)} or faster (~${formatMinutes(briskSeconds(goal))})`;
+    case 'strength':
+      return `${formatMinutes(goal.minutes * 60)} of strength: ${FOCUS_NAME[goal.focus].toLowerCase()}`;
     case 'intervals':
       return `Intervals: ${goal.reps} × ${formatMinutes(goal.workS)} in Zone ${goal.zone} (~${formatMinutes(sessionSeconds(goal))})`;
   }
@@ -86,6 +89,8 @@ export function goalSubtitle(goal: GoalSpec, settings: Pick<Settings, 'maxHr'>):
       const [lo] = zoneRange(goal.zone, settings.maxHr);
       return `10 min easy, then ${goal.reps} × ${formatMinutes(goal.workS)} at ${lo}+ bpm (Zone ${goal.zone}: walk fast, uphill or stairs, or jog) with ${formatMinutes(goal.restS)} easy between, 5 min easy to finish. Any workout counts; the watch can guide you.`;
     }
+    case 'strength':
+      return 'Today’s goal is strength (no cardio needed). Any app or the watch’s guided session; a strength workout in Health Connect or a tick on Today completes it.';
   }
 }
 
@@ -100,5 +105,5 @@ export function formatValue(goal: GoalSpec, value: number): string {
 
 export function goalEmoji(goal: GoalSpec | null): string {
   if (!goal) return '😴';
-  return { distance: '📏', duration: '⏱️', hr_zone: '❤️', heart_minutes: '🫀', long_walk: '🥾', brisk_walk: '⚡', intervals: '💓' }[goal.kind];
+  return { distance: '📏', duration: '⏱️', hr_zone: '❤️', heart_minutes: '🫀', long_walk: '🥾', brisk_walk: '⚡', intervals: '💓', strength: '💪' }[goal.kind];
 }

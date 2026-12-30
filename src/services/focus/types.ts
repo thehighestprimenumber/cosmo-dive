@@ -43,6 +43,8 @@ export type DayInput = {
   readiness?: Readiness;
   /** Rest days left this week before `date`. */
   restLeft: number;
+  /** Days ahead this week that won't have cardio (strength days). */
+  otherDaysLeft: number;
 };
 
 /** A week's progress in the focus's own unit. */

@@ -38,6 +38,9 @@ class MainActivity : Activity() {
         val today = state?.takeIf { !it.isStale }
         val zone = today?.zoneGuide
         val guides = mutableListOf<Triple<Int, String, Class<*>>>()
+        if (today != null && today.strengthIsGoal && today.routine.isNotEmpty()) {
+            guides += Triple(-1, "💪 Fuerza: tu meta de hoy", StrengthActivity::class.java)
+        }
         today?.intervals?.let { guides += Triple(0, "💓 Intervalos · zona ${it.zone}", IntervalActivity::class.java) }
         guides += Triple(
             if (today?.paceTarget != null) 1 else 5,
@@ -55,7 +58,7 @@ class MainActivity : Activity() {
             }
         }
         // Guided strength & mobility (the routine comes from the phone).
-        if (state != null && state.routine.isNotEmpty()) {
+        if (state != null && state.routine.isNotEmpty() && today?.strengthIsGoal != true) {
             WatchUi.pill(this, column, primary = false).apply {
                 text = if (state.strengthDone) "🦵 Fuerza ✓" else "🦵 Fuerza · ${state.strengthThisWeek} de 2"
                 setOnClickListener { startActivity(Intent(this@MainActivity, StrengthActivity::class.java)) }

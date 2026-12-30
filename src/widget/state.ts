@@ -54,7 +54,7 @@ export type WidgetState = {
    */
   zoneGuide: ZoneGuide | null;
   /** Strength & mobility: done today, and the routine for the watch's guided session. */
-  strength: { done: boolean; doneThisWeek: number; routine: ReturnType<typeof watchRoutine> };
+  strength: { done: boolean; doneThisWeek: number; routine: ReturnType<typeof watchRoutine>; /** Today's goal is strength (not done yet). */ isGoal: boolean };
 };
 
 export type ZoneGuide = {
@@ -114,7 +114,7 @@ export function widgetStateFrom(snap: Snapshot, settings: Settings): WidgetState
         ? `${unitOf(snap.progress.week.unit).format(snap.progress.week.done)} of ${snap.progress.week.target} this week · ${Math.round(snap.progress.week.left)} left`
         : `${formatKm(doneKm * 1000)} of ${formatKm((snap.week.targetKm ?? volume.km) * 1000)} this week · ${formatKm(leftKm * 1000)} left`,
     dots: summary.days.map((d) => d.status),
-    strength: { done: snap.strength.today, doneThisWeek: snap.strength.thisWeek.length, routine: watchRoutine() },
+    strength: { done: snap.strength.today, doneThisWeek: snap.strength.thisWeek.length, routine: watchRoutine(), isGoal: goal?.kind === 'strength' && !p?.done },
     pace: goal && goal.kind === 'brisk_walk' && !p?.done ? { targetSPerKm: goal.paceSPerKm, meters: goal.meters } : null,
     intervals:
       goal && goal.kind === 'intervals' && !p?.done

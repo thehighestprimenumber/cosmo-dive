@@ -61,6 +61,8 @@ export type GoalSpec =
   | { kind: 'hr_zone'; zone: HrZone; seconds: number }
   /** Heart minutes (WHO): Zone 2–3 minutes count 1, Zone 4–5 count 2, any workout. */
   | { kind: 'heart_minutes'; minutes: number }
+  /** Strength as the day's goal itself (twice a week; meta.strength holds the same). */
+  | { kind: 'strength'; focus: 'lower' | 'upper' | 'full'; minutes: number }
   /** Key session: one walk (or hike/run) of at least this distance, and this much climb if set. */
   | { kind: 'long_walk'; meters: number; ascentM?: number }
   /** Key session: walking distance at this pace or faster (seconds per km). */

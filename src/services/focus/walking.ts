@@ -83,7 +83,7 @@ export function walkingFocus(d: WalkingDeps): FocusStrategy {
         keyKmLeft: keyAhead.reduce((t, x) => t + d.keyKm(x, split), 0),
         daysLeft: daysBetween(date, addDays(monday, 6)) + 1,
         keyDaysLeft: keyAhead.length,
-        restLeft: i.restLeft,
+        restLeft: i.restLeft + i.otherDaysLeft,
       });
       const workDay = d.busy.includes(date);
       const coachLight = date === d.today && settings.coachToday?.date === d.today ? settings.coachToday : null;

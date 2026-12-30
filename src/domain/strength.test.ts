@@ -31,7 +31,7 @@ describe('strength in the goal', () => {
   it('not on long walk or trek days, nor recovery days; shorter on light days', () => {
     expect(strengthFor({ ...plain, date: day(1), keyKind: 'long_walk' })).toBeNull();
     expect(strengthFor({ ...plain, date: day(1), keyKind: 'trek_day' })).toBeNull();
-    expect(strengthFor({ ...plain, date: day(1), keyKind: 'brisk_walk' })).not.toBeNull();
+    expect(strengthFor({ ...plain, date: day(1), keyKind: 'brisk_walk' })).toBeNull(); // strength is the day's goal itself
     expect(strengthFor({ ...plain, date: day(1), recovery: true })).toBeNull();
     expect(strengthFor({ ...plain, date: day(1), light: true })).toMatchObject({ minutes: 20 });
   });

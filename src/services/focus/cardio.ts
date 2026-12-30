@@ -24,6 +24,7 @@ import { BOSS_FACTOR, isBossDay, XP } from '../../domain/game';
 import { PLAN_VERSION, usualZoneSeconds } from '../../domain/generator';
 import type { KeySession, WeekPlan } from '../../domain/plan';
 import { coachRestNotes, RECOVERY_MINUTES } from '../../domain/recovery';
+import { STRENGTH_PER_WEEK } from '../../domain/strength';
 import type { DailyGoal, DateKey, GoalSpec } from '../../domain/types';
 import { UNITS } from '../../domain/units';
 import { coachTodayNotes, intervalsDay } from './shared';
@@ -59,9 +60,11 @@ export function cardioFocus(d: CardioDeps): FocusStrategy {
     const target = p.cardio?.target ?? 0;
     const ls = live(p);
     const sessions = { long: ls.some((x) => x.kind === 'long_walk'), intensity: ls.some((x) => x.kind === 'brisk_walk') };
-    const plain = cardioSplit(target, settings.restDaysPerWeek, sessions);
+    // Strength days are their own goal: the week's cardio goes to the other days.
+    const off = settings.restDaysPerWeek + (settings.strengthInGoal ? STRENGTH_PER_WEEK : 0);
+    const plain = cardioSplit(target, off, sessions);
     const challenge = sessions.long && d.isChallengeWeek(p) ? challengeFor(p, p.week, plain.long) : null;
-    return challenge != null ? cardioSplit(target, settings.restDaysPerWeek, sessions, challenge) : plain;
+    return challenge != null ? cardioSplit(target, off, sessions, challenge) : plain;
   };
   const keyHeart = (x: KeySession, p: WeekPlan) => (x.kind === 'long_walk' ? splitOf(p).long : splitOf(p).intensity);
   const ratioPace = (date: DateKey) => {
@@ -199,7 +202,7 @@ export function cardioFocus(d: CardioDeps): FocusStrategy {
         keyLeft: keyAhead.reduce((t, x) => t + keyHeart(x, plan), 0),
         daysLeft: daysBetween(date, addDays(monday, 6)) + 1,
         keyDaysLeft: keyAhead.length,
-        restLeft: i.restLeft,
+        restLeft: i.restLeft + i.otherDaysLeft,
       });
       const workDay = d.busy.includes(date);
       const coachLight = date === d.today && settings.coachToday?.date === d.today ? settings.coachToday : null;

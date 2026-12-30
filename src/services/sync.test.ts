@@ -594,7 +594,7 @@ describe('refresh', () => {
     expect(snap.week.doneKm).toBeGreaterThan(60);
   });
 
-  it('strength twice a week is part of the goal: walked but no strength is not done until ticked', async () => {
+  it('strength twice a week is the day’s goal itself: walking doesn’t complete it, a tick does', async () => {
     const db = fakeDb();
     await migrate(db);
     const s = { ...settings, strengthInGoal: true };
@@ -602,33 +602,35 @@ describe('refresh', () => {
     const now = new Date(2026, 10, 27, 20, 0); // Friday
     const snap = await refresh(db, sourceOf(acts), s, { now });
     const week = await loadGoals(db, '2026-11-23', '2026-11-27');
-    const first = week.find((g) => g.meta?.strength);
+    const first = week.find((g) => g.goal?.kind === 'strength');
     expect(first).toBeDefined();
     expect(first!.date >= '2026-11-24').toBe(true); // from Tuesday
-    expect(first!.meta!.notes.some((n) => n.includes('min of strength'))).toBe(true);
+    expect(first!.meta?.strength).toBeDefined(); // the watch routine and the tick use it
+    expect(first!.meta!.notes[0]).toContain('Strength day');
     expect(snap.days.get(first!.date)?.done).toBe(false); // walked 90 min, no strength
     await setExtra(db, first!.date, 'strength', true);
     const after = await refresh(db, sourceOf(acts), s, { now });
     expect(after.days.get(first!.date)?.done).toBe(true);
     expect(after.strength.thisWeek).toContain(first!.date);
+    // Never on a key session day.
+    const plan = after.plan;
+    for (const g of week.filter((g) => g.goal?.kind === 'strength')) expect(plan.sessions.some((x) => x.day === g.date && !x.dropped)).toBe(false);
 
-    // Strength off in Settings: days made while it was on don't ask for it anymore.
-    await setExtra(db, first!.date, 'strength', false);
-    const off = await refresh(db, sourceOf(acts), { ...s, strengthInGoal: false }, { now });
-    expect(off.days.get(first!.date)?.done).toBe(true);
+    // Strength off in Settings: today's goal isn't strength anymore.
+    const off = await refresh(db, sourceOf(acts), { ...s, strengthInGoal: false }, { now, regenerateToday: true });
+    expect(off.todayGoal?.kind).not.toBe('strength');
     expect(off.strength.target).toBeNull();
   });
 
-  it('a strength day with 2× the walking goal counts without the strength, which moves on', async () => {
+  it('an undone strength day stays on for the next days, and cardio doesn’t complete it', async () => {
     const db = fakeDb();
     await migrate(db);
     const s = { ...settings, strengthInGoal: true };
     const acts = Array.from({ length: 26 }, (_, i) => walk(addDays('2026-11-02', i), i === 25 ? 200 : 90));
     const snap = await refresh(db, sourceOf(acts), s, { now: new Date(2026, 10, 27, 20, 0) });
     const fri = (await loadGoals(db, '2026-11-27', '2026-11-27'))[0];
-    expect(fri.meta?.strength).toBeDefined(); // the strength stayed on through the week
-    expect(snap.days.get('2026-11-26')?.done).toBe(false); // 1.5× isn't enough
-    expect(snap.days.get('2026-11-27')?.done).toBe(true); // 16 km for 4.6
+    expect(fri.goal?.kind === 'strength' || !!fri.meta?.strength).toBe(true);
+    expect(snap.days.get('2026-11-27')?.done).toBe(false); // 16 km, but today is strength
     expect(snap.strength.thisWeek).toEqual([]);
   });
 

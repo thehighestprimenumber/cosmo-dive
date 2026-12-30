@@ -91,7 +91,7 @@ export function StrengthCard() {
           {target
             ? `Part of today's goal. Do it with your routine app: a strength workout of ${Math.ceil(target.minutes * 0.8)}+ min that reaches Health Connect ticks it, or mark it here.`
             : inGoal
-              ? 'Twice a week it’s part of the goal (from Tuesday, then from Friday). Did one on another day? Mark it and the plan adapts.'
+              ? 'Twice a week it’s the day’s whole goal, no cardio needed (from Tuesday, then from Friday). Did one on another day? Mark it and the plan adapts.'
               : `Any ${STRENGTH_PER_WEEK} days you like.`}{' '}
           +{STRENGTH_XP} XP.{' '}
           <Text style={{ color: colors.accent }}>{open ? 'Hide' : 'Show'} the 10-min trail routine</Text>

@@ -1,3 +1,4 @@
+import { isStrengthWorkout } from './strength';
 import { activityHeart } from './cardio';
 import { intervalsTarget, secondsAtOrAbove } from './intervals';
 import { toDateKey } from './dates';
@@ -23,6 +24,8 @@ export function goalTarget(goal: GoalSpec): number {
       return goal.minutes;
     case 'intervals':
       return intervalsTarget(goal);
+    case 'strength':
+      return goal.minutes * 60;
   }
 }
 
@@ -49,6 +52,9 @@ export function measure(
     case 'intervals':
       // Time at the zone or above, in any workout (a walk with hills, dance…).
       return activities.reduce((s, a) => s + secondsAtOrAbove(a.hr, goal.zone, settings.maxHr), 0);
+    case 'strength':
+      // Strength workouts recorded (a tick on Today or the watch counts too: see the sync).
+      return activities.filter(isStrengthWorkout).reduce((s, a) => s + a.durationS, 0);
   }
 }
 

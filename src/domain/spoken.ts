@@ -40,6 +40,8 @@ function goalEs(goal: GoalSpec, settings: Pick<Settings, 'rideFactor'>): string 
       return `la caminata larga: ${kmEs(goal.meters)} de una vez${goal.ascentM ? `, con ${goal.ascentM} metros de subida` : ''}`;
     case 'brisk_walk':
       return `la caminata rápida: ${kmEs(goal.meters)} a ${paceEs(goal.paceSPerKm)} o más rápido`;
+    case 'strength':
+      return `fuerza: ${minutesEs(goal.minutes * 60)} de ${{ lower: 'piernas', upper: 'tren superior', full: 'cuerpo completo' }[goal.focus]}`;
     case 'intervals':
       return `intervalos: ${goal.reps} de ${minutesEs(goal.workS)} en zona ${goal.zone}`;
   }

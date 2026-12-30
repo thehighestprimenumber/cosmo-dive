@@ -29,6 +29,8 @@ data class SparkState(
     val strengthDone: Boolean = false,
     val strengthThisWeek: Int = 0,
     val routine: List<Exercise> = emptyList(),
+    /** Today's goal is strength. */
+    val strengthIsGoal: Boolean = false,
     /** Today's goal in Spanish ("Hoy te toca…"), said when a guide starts. */
     val spoken: String? = null,
     /** The zone guide: today's zone or heart-minute goal, if that's today's goal. */
@@ -61,6 +63,7 @@ data class SparkState(
                     intervals = Intervals.parse(o.optJSONObject("intervals")),
                     strengthDone = o.optJSONObject("strength")?.optBoolean("done") ?: false,
                     strengthThisWeek = o.optJSONObject("strength")?.optInt("doneThisWeek") ?: 0,
+                    strengthIsGoal = o.optJSONObject("strength")?.optBoolean("isGoal") ?: false,
                     routine = Exercise.parseList(o.optJSONObject("strength")?.optJSONArray("routine")),
                     spoken = o.optString("spoken").takeIf { it.isNotBlank() },
                     zoneGuide = ZoneGuide.parse(o.optJSONObject("zoneGuide")),

@@ -2,9 +2,9 @@ import { addDays, daysBetween, mondayOf, toDateKey } from './dates';
 import type { Activity, DateKey } from './types';
 
 /**
- * Strength, twice a week, as part of the day's goal: the plan says how many
- * minutes of what (lower body, upper body, full body); another app builds the
- * routine. It's done when you tick it, the watch's guided session ends, or a
+ * Strength, twice a week, as the day's goal itself (no cardio that day): the
+ * plan says how many minutes of what (lower body, upper body, full body);
+ * another app builds the routine. It's done when you tick it, the watch's guided session ends, or a
  * strength workout of about that length reaches Health Connect.
  */
 export const STRENGTH_PER_WEEK = 2;
@@ -25,7 +25,7 @@ export const BIG_DAY = 2;
 export const bigDay = (value: number, target: number) => target > 0 && value >= target * BIG_DAY;
 
 export type StrengthFocus = 'lower' | 'upper' | 'full';
-/** Stored with the day's goal (meta.strength): part of that day's goal. */
+/** Stored with the day's goal (meta.strength; older days had it on top of a walking goal). */
 export type StrengthTarget = { focus: StrengthFocus; minutes: number };
 
 export const FOCUS_NAME: Record<StrengthFocus, string> = {
@@ -78,8 +78,8 @@ export type StrengthDayInput = {
 
 /**
  * Strength today? Twice a week: from Tuesday for the first and Friday for the
- * second, never the day after one (48 h), on a long walk or trek day, or on a
- * recovery day. Not done on its day, it stays on the next ones.
+ * second, never the day after one (48 h), on a key session day (long or
+ * brisk walk, intervals, trek day), or on a recovery day. Not done on its day, it stays on the next ones.
  * The focus rotates lower → upper → full across the weeks.
  */
 export function strengthFor(i: StrengthDayInput): StrengthTarget | null {
@@ -87,7 +87,7 @@ export function strengthFor(i: StrengthDayInput): StrengthTarget | null {
   const doneThisWeek = i.doneDays.filter((d) => d >= monday && d < i.date).length;
   if (doneThisWeek >= STRENGTH_PER_WEEK) return null;
   if (i.recovery || i.doneDays.includes(addDays(i.date, -1))) return null;
-  if (i.keyKind && i.keyKind !== 'brisk_walk') return null;
+  if (i.keyKind) return null;
   if (daysBetween(monday, i.date) < EARLIEST_DAY[doneThisWeek]) return null;
   const week = Math.floor(daysBetween('2026-01-05', monday) / 7);
   const focus = ROTATION[(((week * STRENGTH_PER_WEEK + doneThisWeek) % 3) + 3) % 3];

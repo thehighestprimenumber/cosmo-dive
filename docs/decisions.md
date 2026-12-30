@@ -2,6 +2,14 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-30: strength is the day's goal itself
+
+The owner: strength should be the goal itself, not an extra on top of the day's cardio.
+- New goal type `strength {focus, minutes}`; `meta.strength` keeps the same (the tick, the watch routine). Done by a tick or a strength workout of ~80% of its length; cardio doesn't complete it (the old "2× the walking goal" escape is gone for new days). Stored older days keep their walking + strength rule.
+- Same schedule (twice a week, from Tuesday then Friday, 48 h apart, 30 min or 20 on light days), but never on a key session day (long walk, brisk walk/intervals, trek), a recovery day, a day a key session was swapped to, or when you picked a goal type for today (picking one is how you choose cardio instead; the strength moves on).
+- Coherence: the cardio split counts strength days as non-cardio days (regular days = 7 − rest − key days − 2), and mid-week rebalancing treats the strength days still ahead like rest days, so the week's heart minutes (or km) land on the other days.
+- PLAN_VERSION 20.
+
 ## 2026-12-30: watch zone guide (walking or riding, no GPS); today's guide first
 
 - The owner asked why heart-zone training would need GPS (it doesn't: the intervals guide only uses the heart-rate sensor; the pace guide needs GPS for min/km) and to choose bike or on foot.

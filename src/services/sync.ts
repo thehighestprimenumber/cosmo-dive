@@ -45,7 +45,7 @@ import type { WorkCalendar } from './calendar';
 import type { WeatherSource } from './weather';
 import { weatherSuggestions, type DayForecast, type WeatherSuggestion } from '../domain/weather';
 import { hardestIn, sessionToRate } from '../domain/effort';
-import { type StrengthTarget, bigDay, FOCUS_NAME, STRENGTH_XP, strengthDaysIn, strengthDone, strengthDoneDays, strengthFor } from '../domain/strength';
+import { type StrengthTarget, bigDay, FOCUS_NAME, STRENGTH_PER_WEEK, STRENGTH_XP, strengthDaysIn, strengthDone, strengthDoneDays, strengthFor } from '../domain/strength';
 import { upcomingChallenges, type UpcomingChallenge } from '../domain/challenge';
 import { CHALLENGE_MOVE_WEEKS, cappedLongKm, challengeWeekOf, isChallengeWeek, planVolume, upcomingChallenge, recentWeeksKm, typicalWeekKm, usualLongKm, weekKm, weekSplit, type WeekVolume } from '../domain/volume';
 import { generateKeySession } from '../domain/sessions';
@@ -341,10 +341,16 @@ export async function refresh(
   const forecast = opts.weather ? await opts.weather.forecast().catch(() => [] as DayForecast[]) : [];
   const strengthTotal = (await db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM extras WHERE kind = 'strength'"))?.n ?? 0;
 
-  // A day's progress: its walking goal, and its strength part when it has one (both needed).
+  // A day's progress: its goal; on older days, a walking goal plus a strength part (both needed).
   const progressFor = (daily: DailyGoal | undefined, d: DateKey): Progress | null => {
     if (!daily?.goal) return null;
     const p = progressOf(daily.goal, activitiesOn(d, activities), settings);
+    if (daily.goal.kind === 'strength') {
+      // Strength as the day's goal: a strength workout of about its length, or a tick (Today or the watch).
+      const target = { focus: daily.goal.focus, minutes: daily.goal.minutes };
+      const done = strengthDone(target, d, strengthTicks, activities);
+      return { ...p, value: done ? Math.max(p.value, p.target) : p.value, fraction: done ? 1 : p.fraction, done, strength: { ...target, done } };
+    }
     // With strength off in Settings, no day asks for it (not even days made while it was on).
     const st = settings.strengthInGoal ? daily.meta?.strength : undefined;
     if (!st) return p;
@@ -352,6 +358,14 @@ export async function refresh(
     return { ...p, done: p.done && (stDone || bigDay(p.value, p.target)), strength: { ...st, done: stDone } };
   };
   const doneOn = (d: DateKey) => !!progressFor(goals.get(d), d)?.done;
+  /** Strength days still ahead this week after `date` (no cardio on those, so the week's cardio goes to the other days). */
+  const strengthDaysAhead = (date: DateKey, p: WeekPlan): number => {
+    if (!settings.strengthInGoal) return 0;
+    const monday = mondayOf(date);
+    const done = strengthDays.filter((d) => d >= monday && d < date).length;
+    const free = dateRange(addDays(date, 1), addDays(monday, 6)).filter((d) => !p.sessions.some((x) => !x.dropped && x.day === d)).length;
+    return Math.max(0, Math.min(STRENGTH_PER_WEEK - done, Math.floor((free + 1) / 2)));
+  };
   const rf = settings.rideFactor;
 
   // Your cycle (optional): known and predicted periods place the light week.
@@ -641,32 +655,40 @@ export async function refresh(
           statuses,
           readiness,
           restLeft: streakSoFar.restLeftThisWeek,
+          otherDaysLeft: strengthDaysAhead(date, dayPlan),
         });
       } else {
         daily = key
           ? generateKeySession({ date, kind: key.kind, settings, activities, history, readiness, targetKm: 5, feelings })
           : generateGoal({ date, settings, activities, history, statuses, readiness, kind });
       }
-      // Strength twice a week, as part of the goal.
+      // Strength twice a week, as the day's goal itself (not on key session or recovery days,
+      // nor when you picked another goal type for today, or a key session was swapped to today).
       const coachEased = date === today && settings.coachToday?.date === today;
-      const strength = daily.goal && settings.strengthInGoal
-        ? strengthFor({
-            date,
-            doneDays: strengthDays,
-            keyKind: key?.kind ?? (daily.goal.kind === 'long_walk' ? 'long_walk' : undefined),
-            recovery: !!daily.meta?.recovery,
-            light: !!volume?.light || readiness?.level === 'low' || coachEased,
-          })
-        : null;
-      if (strength && daily.meta) {
+      const swappedHere = !!dayPlan?.sessions.some((x) => x.swapped === date);
+      const strength =
+        daily.goal && settings.strengthInGoal && !kind && !swappedHere
+          ? strengthFor({
+              date,
+              doneDays: strengthDays,
+              keyKind: key?.kind ?? (daily.goal.kind === 'long_walk' || daily.goal.kind === 'intervals' ? daily.goal.kind : undefined),
+              recovery: !!daily.meta?.recovery,
+              light: !!volume?.light || !!dayPlan?.cardio?.light || readiness?.level === 'low' || coachEased,
+            })
+          : null;
+      if (strength) {
         daily = {
-          ...daily,
+          date,
+          goal: { kind: 'strength', focus: strength.focus, minutes: strength.minutes },
+          planVersion: PLAN_VERSION,
           meta: {
-            ...daily.meta,
+            base: strength.minutes * 60,
+            readiness: readiness?.level ?? 'unknown',
             strength,
             notes: [
-              ...daily.meta.notes,
-              `💪 Plus ${strength.minutes} min of strength (${FOCUS_NAME[strength.focus].toLowerCase()}): ${strength.minutes < 30 ? 'a lighter day, so shorter. ' : ''}2 a week, part of the goal.`,
+              `💪 Strength day: ${strength.minutes} min of ${FOCUS_NAME[strength.focus].toLowerCase()}, and that's today's whole goal (no cardio needed). ${strength.minutes < 30 ? 'A lighter day, so shorter. ' : ''}Twice a week; not done today, it stays on the next days.`,
+              'Tick it on Today when you finish, do the guided session on the watch, or record a strength workout (Health Connect).',
+              ...(dayPlan?.cardio?.notes ?? volume?.notes ?? []),
             ],
           },
         };
