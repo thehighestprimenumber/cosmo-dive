@@ -19,6 +19,10 @@ import type { LightReason } from './volume';
  */
 
 export const HEART_TARGET = WHO_WEEKLY_MIN;
+/** The WHO's upper end (150–300 a week; more brings additional benefits): past 150 the plan keeps going, slower. */
+export const HEART_TOP = 300;
+/** Past 150, at most +5% a week. */
+const TOP_GROWTH = 1.05;
 /** Never plan a week under this. */
 const FLOOR = 60;
 const MAX_GROWTH = 1.1;
@@ -168,12 +172,15 @@ export function planCardioWeek(i: {
   coachFactor?: number;
 }): CardioWeek {
   const notes: string[] = [];
-  const destination = HEART_TARGET;
+  // First the WHO's 150 (+10% a week at most); from there on, gently (+5%) toward its upper end, 300.
+  const startBase = Math.max(FLOOR, i.prev ? i.prev.week.base : i.start);
+  const destination = startBase >= HEART_TARGET ? HEART_TOP : HEART_TARGET;
+  const growth = startBase >= HEART_TARGET ? TOP_GROWTH : MAX_GROWTH;
   let light: LightReason = null;
   if (i.periodWeek === true) light = 'period';
   else if (i.periodWeek === null && Math.floor(daysBetween(mondayOf(i.settings.startDate), i.monday) / 7) % 4 === 3) light = 'every4';
 
-  let base = Math.max(FLOOR, i.prev ? i.prev.week.base : i.start);
+  let base = startBase;
   if (!i.prev) notes.push(`Starts from your typical week: ${Math.round(i.start)} heart minutes.`);
   if (i.recent != null && i.recent > base && base < destination) {
     base = Math.min(destination, i.recent);
@@ -190,12 +197,17 @@ export function planCardioWeek(i: {
     } else if (i.lastWeekHardest != null && i.lastWeekHardest >= HARD_RPE) {
       notes.push(`A session last week felt ${i.lastWeekHardest}/10: holding steady before the next step.`);
     } else {
-      base = Math.min(destination, base * MAX_GROWTH);
-      notes.push(`Up to ${Math.round(base)} heart minutes, toward the WHO’s ${destination} a week (at most +10% a week).`);
+      base = Math.min(destination, base * growth);
+      notes.push(
+        destination === HEART_TARGET
+          ? `Up to ${Math.round(base)} heart minutes, toward the WHO’s ${destination} a week (at most +10% a week).`
+          : `Up to ${Math.round(base)} heart minutes: past the WHO’s 150, gently (+5% a week at most) toward its upper end, 300.`,
+      );
     }
   }
   base = Math.max(FLOOR, base);
-  if (base >= destination) notes.push(`You’re at the WHO’s ${destination} heart minutes a week: the plan holds there.`);
+  if (base >= HEART_TOP) notes.push(`You’re at ${HEART_TOP} heart minutes a week, the WHO’s upper end: the plan holds there.`);
+  else if (base >= HEART_TARGET && !i.prev) notes.push(`Already past the WHO’s 150: from here, at most +5% a week toward 300.`);
 
   let target = base;
   if (light === 'period') {

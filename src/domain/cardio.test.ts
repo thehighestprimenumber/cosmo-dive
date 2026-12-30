@@ -49,6 +49,16 @@ describe('the week', () => {
     const top = planCardioWeek({ monday: '2026-11-09', settings, start: 90, prev: { week: { ...w1, base: 148 }, actual: 160 }, periodWeek: false, lastWeekHardest: null, recent: null });
     expect(top.base).toBe(150);
   });
+  it('past 150 it keeps growing, gently (+5%), up to the WHO’s 300', () => {
+    const first = planCardioWeek({ monday: '2026-11-02', settings, start: 238, prev: null, periodWeek: false, lastWeekHardest: null, recent: null });
+    expect(first.target).toBe(240);
+    expect(first.destination).toBe(300);
+    const next = planCardioWeek({ monday: '2026-11-09', settings, start: 238, prev: { week: first, actual: 240 }, periodWeek: false, lastWeekHardest: null, recent: null });
+    expect(next.base).toBe(250);
+    const top = planCardioWeek({ monday: '2026-11-09', settings, start: 238, prev: { week: { ...first, base: 295 }, actual: 300 }, periodWeek: false, lastWeekHardest: null, recent: null });
+    expect(top.base).toBe(300);
+    expect(top.notes.join(' ')).toContain('holds there');
+  });
   it('holds after a short week, eases off after a very short one, lighter with your period', () => {
     const prev = planCardioWeek({ monday: '2026-11-02', settings, start: 100, prev: null, periodWeek: false, lastWeekHardest: null, recent: null });
     const hold = planCardioWeek({ monday: '2026-11-09', settings, start: 100, prev: { week: prev, actual: 75 }, periodWeek: false, lastWeekHardest: null, recent: null });

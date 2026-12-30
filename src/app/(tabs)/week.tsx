@@ -102,7 +102,7 @@ function ScoreCard() {
       </Text>
       <ProgressBar fraction={month.target ? Math.min(1, month.done / month.target) : 0} done={month.left === 0} />
       <Text style={[styles.hint, { marginTop: 4 }]}>
-        {unit.explain} The week grows at most 10% toward the WHO’s {cardio?.destination ?? 150} a week; every day’s goal
+        {unit.explain} The week grows at most 10% a week up to the WHO’s 150, then at most 5% toward its upper end, 300; every day’s goal
         is a share of what’s left, in a different type each day (heart minutes, time, Zone 2+, distance walking or
         riding), all worth the same. The month adds up its weeks.
       </Text>

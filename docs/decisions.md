@@ -2,6 +2,10 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-30: cardio target keeps growing past 150, gently, up to 300
+
+The owner's typical week was already 238 heart minutes, and the plan said "you're at the WHO's 150: the plan holds there" (it held at 238, never growing). The WHO recommends 150–300 minutes of moderate activity a week, with additional benefits toward the upper end. Now: up to 150 at most +10% a week (as before); past 150, at most +5% a week (they asked to build up very gradually) toward 300, then it holds. Same rules for holding or easing off after a short week, light weeks and hard sessions. PLAN_VERSION 21.
+
 ## 2026-12-30: strength is the day's goal itself
 
 The owner: strength should be the goal itself, not an extra on top of the day's cardio.
