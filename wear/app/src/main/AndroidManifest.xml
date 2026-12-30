@@ -60,6 +60,11 @@
             android:label="Pace guide" />
 
         <activity
+            android:name=".ZoneActivity"
+            android:exported="false"
+            android:label="Zona" />
+
+        <activity
             android:name=".DiagnosticsActivity"
             android:exported="false"
             android:label="Diagnostics" />

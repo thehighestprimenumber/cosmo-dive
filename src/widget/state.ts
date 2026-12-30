@@ -5,7 +5,7 @@ import { weekSummary } from '../domain/summary';
 import { zoneRange } from '../domain/zones';
 import { unitOf } from '../domain/units';
 import { spokenGoal } from '../domain/spoken';
-import type { DateKey, DayStatus, Settings } from '../domain/types';
+import type { DateKey, DayStatus, GoalSpec, Progress, Settings } from '../domain/types';
 import type { Snapshot } from '../services/sync';
 
 /**
@@ -47,9 +47,39 @@ export type WidgetState = {
     lowBpm: number;
     highBpm: number;
   } | null;
+  /**
+   * The watch's zone guide (no GPS, walking or riding) on days whose goal is
+   * Zone N+ minutes or heart minutes (not done yet). bpm floors from your max
+   * heart rate; `done` is what today already counts.
+   */
+  zoneGuide: ZoneGuide | null;
   /** Strength & mobility: done today, and the routine for the watch's guided session. */
   strength: { done: boolean; doneThisWeek: number; routine: ReturnType<typeof watchRoutine> };
 };
+
+export type ZoneGuide = {
+  kind: 'zone' | 'heart';
+  zone: number;
+  /** Counting starts at this bpm (the zone's floor, or Zone 2's for heart minutes). */
+  floorBpm: number;
+  /** Heart minutes count double from here (Zone 4). */
+  vigorousBpm: number;
+  /** Seconds in zone, or heart minutes. */
+  target: number;
+  done: number;
+};
+
+export function zoneGuideFor(goal: GoalSpec | null | undefined, p: Progress | null | undefined, maxHr: number): ZoneGuide | null {
+  const vigorousBpm = zoneRange(4, maxHr)[0];
+  const done = p && !p.done ? Math.round(p.value) : 0;
+  if (goal?.kind === 'hr_zone' && !p?.done) {
+    return { kind: 'zone', zone: goal.zone, floorBpm: zoneRange(goal.zone, maxHr)[0], vigorousBpm, target: goal.seconds, done };
+  }
+  if (goal?.kind === 'heart_minutes' && !p?.done) {
+    return { kind: 'heart', zone: 2, floorBpm: zoneRange(2, maxHr)[0], vigorousBpm, target: goal.minutes, done };
+  }
+  return null;
+}
 
 export function widgetStateFrom(snap: Snapshot, settings: Settings): WidgetState {
   const goal = snap.todayGoal;
@@ -101,6 +131,7 @@ export function widgetStateFrom(snap: Snapshot, settings: Settings): WidgetState
           }
         : null,
     spoken: spokenGoal(goal, settings, p),
+    zoneGuide: zoneGuideFor(goal, p, settings.maxHr),
     todayIndex: summary.days.findIndex((d) => d.date === snap.today),
     updatedAt: snap.syncedAt,
   };

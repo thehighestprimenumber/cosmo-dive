@@ -127,6 +127,14 @@ class DiagnosticsActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 33) "Notifications: ${if (granted(Manifest.permission.POST_NOTIFICATIONS)) "✅" else "❌"}" else null,
             "Heart rate sensor: ${if (granted(Manifest.permission.BODY_SENSORS)) "✅" else "not granted yet"}",
             "GPS: ${if (gpsOn) "on" else "❌ off"}",
+            "From the phone: ${state?.let { "${it.date}${if (it.isStale) " ⚠️ old (open the phone app)" else ""}" } ?: "nothing yet"}",
+            "Today's guide: ${when {
+                state == null || state.isStale -> "unknown"
+                state.intervals != null -> "intervals (zone ${state.intervals.zone})"
+                state.paceTarget != null -> "pace guide (brisk walk)"
+                state.zoneGuide != null -> "zone guide (${state.zoneGuide.kind}, walking or riding)"
+                else -> "none: ${state.title}"
+            }}",
             "Today's target: ${state?.paceTarget?.takeIf { !state.isStale }?.let { "${PaceCoach.format(it)} min/km" } ?: "none (no brisk walk today): only km cues"}",
             if (running) "Running: ${PaceGuideService.fixes} fixes, ${PaceGuideService.skippedFuzzy} fuzzy (last ±${PaceGuideService.lastAccuracy ?: "-"} m), ${PaceGuideService.cues} cues" else "Pace guide: not running",
             "Watch app build ${packageManager.getPackageInfo(packageName, 0).let { @Suppress("DEPRECATION") it.versionCode }}",

@@ -2,6 +2,13 @@
 
 Product decisions made while the owner was away, so they can be reviewed and changed. Newest first.
 
+## 2026-12-30: watch zone guide (walking or riding, no GPS); today's guide first
+
+- The owner asked why heart-zone training would need GPS (it doesn't: the intervals guide only uses the heart-rate sensor; the pace guide needs GPS for min/km) and to choose bike or on foot.
+- **Zone guide** (`ZoneActivity`): on days whose goal is Zone N+ minutes or heart minutes (widget state `zoneGuide`, bpm floors from your max HR). Pick 🚶 a pie or 🚴 en bici (remembered); heart rate only. It counts like the phone (seconds at or above the zone floor; heart minutes ×2 from Zone 4) on top of what today already counts, and speaks: start (today's goal, what's left, the bpm, record a Caminata/Ciclismo in Samsung Health), entering the zone, a nudge after 30 s below it (from minute 2, at most once a minute: "caminá más rápido o buscá una subida" / "pedaleá más fuerte o poné un cambio más duro"), every 5 minutes, halfway, done. The sport only changes the wording and which workout to record.
+- A "free zone" mode (Zone 2+ without a goal) was offered and dropped: the owner isn't interested for now.
+- **Watch home**: the guides are ordered by today's goal (intervals, then the brisk walk's pace guide, then the zone guide), today's highlighted; the pace guide without a target shows as "📍 Pace guide (GPS)" at the bottom. The owner had an intervals day and the watch sent them to the pace guide; the intervals button only shows with today's data from the phone, so Diagnostics now shows the phone data's date and which guide today has.
+
 ## 2026-12-29: pace guide says what's on, each section, and logs itself; watch Diagnostics
 
 The owner tried the pace guide and it never spoke. By design it only spoke when you fell behind the target (after 2 minutes), came back on pace, at each km and when the distance was done; with no GPS fix or no Spanish voice it stayed silent, so there was no telling why. They asked for a diagnostics tab, a build to test with, and to hear when each section of the plan starts and what today's goal is.

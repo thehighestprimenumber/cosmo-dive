@@ -34,16 +34,24 @@ class MainActivity : Activity() {
             if (state.isStale) line("From ${state.date}: open the phone app to update.", 12f, WatchUi.WARN)
         }
         WatchUi.gap(this, column, 4f)
-        // The pace guide: today's brisk walk target, or just your pace.
-        WatchUi.pill(this, column, primary = state?.paceTarget != null && !state.isStale).apply {
-            text = if (state?.paceTarget != null && !state.isStale) "⚡ Pace guide" else "Pace guide"
-            setOnClickListener { startActivity(Intent(this@MainActivity, PaceActivity::class.java)) }
+        // The guides, today's first (and highlighted): intervals, the brisk walk's pace, or a zone goal.
+        val today = state?.takeIf { !it.isStale }
+        val zone = today?.zoneGuide
+        val guides = mutableListOf<Triple<Int, String, Class<*>>>()
+        today?.intervals?.let { guides += Triple(0, "💓 Intervalos · zona ${it.zone}", IntervalActivity::class.java) }
+        guides += Triple(
+            if (today?.paceTarget != null) 1 else 5,
+            if (today?.paceTarget != null) "⚡ Pace guide" else "📍 Pace guide (GPS)",
+            PaceActivity::class.java,
+        )
+        // The zone guide (heart rate only, walking or riding), on zone and heart-minute days.
+        zone?.let {
+            guides += Triple(2, if (it.kind == "heart") "🫀 ${it.target} min de corazón" else "❤️ Zona ${it.zone}+ · ${it.target / 60} min", ZoneActivity::class.java)
         }
-        // Heart-health intervals: the zone guide, when today is an intervals day.
-        if (state?.intervals != null && !state.isStale) {
-            WatchUi.pill(this, column, primary = state.paceTarget == null).apply {
-                text = "💓 Intervalos · zona ${state.intervals.zone}"
-                setOnClickListener { startActivity(Intent(this@MainActivity, IntervalActivity::class.java)) }
+        guides.sortedBy { it.first }.forEachIndexed { i, (rank, label, activity) ->
+            WatchUi.pill(this, column, primary = i == 0 && rank < 4).apply {
+                text = label
+                setOnClickListener { startActivity(Intent(this@MainActivity, activity)) }
             }
         }
         // Guided strength & mobility (the routine comes from the phone).

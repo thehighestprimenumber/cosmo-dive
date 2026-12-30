@@ -56,3 +56,15 @@ describe('widget content', () => {
     expect(barWeights(1)).toEqual([100, 0]);
   });
 });
+
+describe('zone guide for the watch', () => {
+  it('Zone N+ goal or heart minutes; nothing on other days', async () => {
+    const { zoneGuideFor } = await import('./state');
+    const p = { value: 300, target: 1200, fraction: 0.25, done: false };
+    expect(zoneGuideFor({ kind: 'hr_zone', zone: 3, seconds: 1200 }, p, 200)).toEqual({
+      kind: 'zone', zone: 3, floorBpm: 140, vigorousBpm: 160, target: 1200, done: 300,
+    });
+    expect(zoneGuideFor({ kind: 'heart_minutes', minutes: 25 }, { ...p, value: 5 }, 200)).toMatchObject({ kind: 'heart', floorBpm: 120, target: 25, done: 5 });
+    expect(zoneGuideFor({ kind: 'distance', meters: 3000, suggestedSport: 'walk' }, p, 200)).toBeNull();
+  });
+});

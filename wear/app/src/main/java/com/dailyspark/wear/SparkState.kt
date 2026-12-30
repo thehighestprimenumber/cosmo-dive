@@ -31,6 +31,8 @@ data class SparkState(
     val routine: List<Exercise> = emptyList(),
     /** Today's goal in Spanish ("Hoy te toca…"), said when a guide starts. */
     val spoken: String? = null,
+    /** The zone guide: today's zone or heart-minute goal, if that's today's goal. */
+    val zoneGuide: ZoneGuide? = null,
 ) {
     /** Built for an earlier day: the phone hasn't synced today yet. */
     val isStale: Boolean get() = date != LocalDate.now().toString()
@@ -61,10 +63,39 @@ data class SparkState(
                     strengthThisWeek = o.optJSONObject("strength")?.optInt("doneThisWeek") ?: 0,
                     routine = Exercise.parseList(o.optJSONObject("strength")?.optJSONArray("routine")),
                     spoken = o.optString("spoken").takeIf { it.isNotBlank() },
+                    zoneGuide = ZoneGuide.parse(o.optJSONObject("zoneGuide")),
                 )
             } catch (e: Exception) {
                 null
             }
+        }
+    }
+}
+
+/** The zone guide's goal (src/widget/state.ts → ZoneGuide). kind: zone | heart. */
+data class ZoneGuide(
+    val kind: String,
+    val zone: Int,
+    val floorBpm: Int,
+    val vigorousBpm: Int,
+    /** Seconds in zone (zone) or heart minutes (heart). */
+    val target: Int,
+    val done: Int,
+) {
+    companion object {
+        fun parse(o: JSONObject?): ZoneGuide? {
+            if (o == null) return null
+            val floor = o.optInt("floorBpm")
+            val target = o.optInt("target")
+            if (floor <= 0 || target <= 0) return null
+            return ZoneGuide(
+                kind = o.optString("kind", "zone"),
+                zone = o.optInt("zone", 2),
+                floorBpm = floor,
+                vigorousBpm = o.optInt("vigorousBpm", floor + 30),
+                target = target,
+                done = o.optInt("done"),
+            )
         }
     }
 }
